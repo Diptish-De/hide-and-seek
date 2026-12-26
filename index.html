@@ -4,26 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Hush: hide and seek with friends</title>
-<meta name="description" content="Multiplayer hide and seek in your browser. Five real places, a code to share, and one rule: hold your breath.">
-<meta name="theme-color" content="#14161a">
+<meta name="description" content="Multiplayer hide and seek in your browser. Squeeze into wardrobes, sneak about under a cardboard box, and hold your breath.">
+<meta name="theme-color" content="#7fd3f0">
 <meta property="og:title" content="Hush: hide and seek with friends">
-<meta property="og:description" content="Pick a place, share a code, hold your breath. Plays on phones and computers.">
+<meta property="og:description" content="Pick a place, share a code, put a box on your head. Plays on phones and computers.">
 <meta property="og:image" content="https://diptish-de.github.io/hide-and-seek/ui/share.jpg">
 <meta property="og:type" content="website"><meta property="og:url" content="https://diptish-de.github.io/hide-and-seek/"><meta name="twitter:card" content="summary_large_image">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="./ui/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="./ui/icon-192.png"><link rel="manifest" href="./app.webmanifest">
-  <script type="module" crossorigin src="./assets/index-CtX40LIC.js"></script>
-  <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-BLXQ4ufn.js">
-  <link rel="modulepreload" crossorigin href="./assets/three-C9-3wH1H.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-DIYaURKx.css">
+  <script type="module" crossorigin src="./assets/index-DxudhVsk.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/three-DSY61Em-.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-DTNGsTKI.css">
 </head>
 <body>
 <div id="still"></div>
 <canvas id="view"></canvas>
 
 <main id="menu" class="screen">
-  <h1 class="mark">HUSH</h1>
-  <p class="tag">Hide. Hold your breath.</p>
+  <h1 class="mark" aria-label="Hush"><span>H</span><span>U<i></i><i></i></span><span>S</span><span>H</span></h1>
+  <p class="tag">Hide. Wear a box. Try not to giggle.</p>
   <div class="who">
     <button class="arrow" data-cast="-1" aria-label="Previous character"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button>
     <label><span>Your name</span><input id="name" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Type a name"></label>
@@ -62,6 +61,7 @@
       <button data-act="primary" class="main"><svg><use href="#i-hand"/></svg><span>Tag</span></button>
       <button data-act="breath"><svg><use href="#i-breath"/></svg><span>Hold breath</span></button>
       <button data-act="crouch"><svg><use href="#i-crouch"/></svg><span>Crouch</span></button>
+      <button data-act="box"><svg><use href="#i-box"/></svg><span>Box</span></button>
       <button data-act="throw"><svg><use href="#i-pebble"/></svg><span>Pebble</span></button>
       <button data-act="signal"><svg><use href="#i-whistle"/></svg><span>Whistle</span></button>
       <button data-act="torch"><svg><use href="#i-torch"/></svg><span>Torch</span></button>
@@ -86,6 +86,7 @@
   <symbol id="i-hand" viewBox="0 0 24 24"><path d="M7 12V6.5a1.5 1.5 0 0 1 3 0V11m0-1V4.5a1.5 1.5 0 0 1 3 0V11m0-5.500a1.5 1.5 0 0 1 3 0V12m0-3.500a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.500a6 6 0 0 1-4.800-2.400L4.300 14.700a1.600 1.600 0 0 1 2.500-2L8 14"/></symbol>
   <symbol id="i-breath" viewBox="0 0 24 24"><path d="M3 9h10a3 3 0 1 0-3-3M3 13h14.500a3 3 0 1 1-3 3M3 17h6"/></symbol>
   <symbol id="i-crouch" viewBox="0 0 24 24"><circle cx="14" cy="6" r="2.300"/><path d="m13 10-4 3 4 3-2 5M9 13l-4 1M13.500 10l3 3 3-1"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M3 8l9-4 9 4v9l-9 4-9-4zM3 8l9 4 9-4"/><circle cx="7" cy="14" r="1"/><circle cx="10" cy="15.300" r="1"/></symbol>
   <symbol id="i-pebble" viewBox="0 0 24 24"><path d="M4 18c3-9 8-12 13-11m0 0-3.500-2.500M17 7l-3 3"/><path d="m16 17 2-2.500 3 .5 1 3-2 2h-3z"/></symbol>
   <symbol id="i-whistle" viewBox="0 0 24 24"><path d="M21 8H10a6 6 0 1 0 5.700 7.800L16 13h5zM6 4l1 2M11 3v2"/><circle cx="10" cy="14" r="2"/></symbol>
   <symbol id="i-listen" viewBox="0 0 24 24"><path d="M7 10a5 5 0 0 1 10 0c0 4-4 4-4 7.500a2.800 2.800 0 0 1-5 1.500M10 10.500a2 2 0 0 1 4 0c0 1.500-2 1.700-2 3.500"/></symbol>
