@@ -59,6 +59,7 @@ class Sound {
       case 'breath': this.hiss({ from: 700, to: 1100, dur: 0.55, gain: 0.22, attack: 0.6, ...w }); return this.hiss({ from: 900, to: 450, dur: 0.7, gain: 0.17, attack: 0.2, delay: 0.62, ...w });
       case 'gasp': this.hiss({ from: 900, to: 2300, dur: 0.38, gain: 0.7, attack: 0.75, q: 1.6, ...w }); return this.hiss({ from: 1500, to: 500, dur: 0.7, gain: 0.4, attack: 0.15, delay: 0.42, ...w });
       case 'whistle': { const f = rnd(1250, 1500); this.tone({ f, to: f * 1.45, dur: 0.34, gain: 0.3, attack: 0.06, vib: 14, ...w }); this.tone({ f: f * 1.5, to: f * 0.9, dur: 0.6, gain: 0.3, attack: 0.05, delay: 0.36, vib: 18, ...w }); return this.hiss({ from: 2600, to: 3200, dur: 0.8, gain: 0.03, ...w }); }
+      case 'quack': return this.quack(at, 1, muffle);
       case 'boo': return this.boo(at, 0.6, muffle);
       case 'pebble': this.play('stone', { gain: 0.8, rate: 1.5, ...w }); return this.play('click', { gain: 0.5, ...w });
       case 'swing': return this.hiss({ from: 500, to: 1800, dur: 0.22, gain: 0.3, attack: 0.4, ...w });
@@ -70,6 +71,7 @@ class Sound {
   boing(at = null) { this.tone({ f: 150, to: 420, dur: 0.16, gain: 0.25, type: 'triangle', at }); this.tone({ f: 420, to: 170, dur: 0.45, gain: 0.2, type: 'triangle', at, delay: 0.14, vib: 40 }); }
   eek(at = null) { this.tone({ f: 620, to: 1240, dur: 0.1, gain: 0.16, type: 'square', at }); this.tone({ f: 1240, to: 1180, dur: 0.22, gain: 0.12, type: 'square', at, delay: 0.09, vib: 30 }); }
   boo(at = null, gain = 1, muffle = 0) { const w = { at, muffle }; this.tone({ f: 210, to: 520, dur: 0.24, gain: 0.26 * gain, type: 'triangle', attack: 0.05, ...w }); this.tone({ f: 520, to: 190, dur: 0.95, gain: 0.24 * gain, type: 'triangle', attack: 0.04, delay: 0.2, vib: 34, ...w }); this.hiss({ from: 500, to: 1500, dur: 0.9, gain: 0.1 * gain, attack: 0.3, ...w }); }
+  quack(at = null, gain = 1, muffle = 0) { const w = { at, muffle }; [[0, 1], [0.17, 0.92]].forEach(([d, k]) => { this.tone({ f: 330 * k, to: 245 * k, dur: 0.15, gain: 0.2 * gain, type: 'sawtooth', attack: 0.02, delay: d, ...w }); this.tone({ f: 1080 * k, to: 760 * k, dur: 0.13, gain: 0.09 * gain, type: 'square', attack: 0.015, delay: d, ...w }); this.hiss({ from: 1500, to: 900, q: 3, dur: 0.14, gain: 0.16 * gain, attack: 0.12, delay: d, ...w }); }); }
   giggle() { for (let i = 0; i < 4; i++) this.tone({ f: 700 - i * 45, to: 560 - i * 45, dur: 0.1, gain: 0.1, type: 'triangle', delay: i * 0.11 }); }
   tap() { this.play('woodhit', { gain: 0.2, rate: 1.7 }); }
   bell(n = 1) { for (let i = 0; i < n; i++) this.play('bell', { gain: 0.5, rate: 1.2, delay: i * 0.45 }); }

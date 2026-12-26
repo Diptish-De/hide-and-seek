@@ -52,7 +52,7 @@ export class Avatar {
     }
     this.bones = {};
     this.model.traverse((o) => { if (o.isBone || /^Bip01/.test(o.name)) this.bones[o.name] = o; });
-    this.data = data;
+    this.data = data; this.object.updateMatrixWorld(true); const h = this.bones.Bip01_Head ?? this.bones.Bip01Head; this.head = h; if (!tops.has(id)) { const box = new THREE.Box3(); for (const o of skins) box.expandByObject(o, true); tops.set(id, h ? box.max.y - h.getWorldPosition(_s).y : 0.4); } this.top = tops.get(id); // how far the hair goes above the neck
     this.hipRest = this.bones.Bip01.position.y;
     this.mixer = new THREE.AnimationMixer(this.model);
     this.actions = {};
@@ -135,7 +135,7 @@ export class Avatar {
 
   dispose() { this.face.dispose(); this.mixer.stopAllAction(); this.materials.forEach((m) => m.dispose()); this.object.removeFromParent(); }
 }
-const _s = new THREE.Vector3(), at = (o) => o.getWorldPosition(new THREE.Vector3());
+const tops = new Map(), _s = new THREE.Vector3(), at = (o) => o.getWorldPosition(new THREE.Vector3());
 function turn(o, from, to) { const p = o.parent.getWorldQuaternion(new THREE.Quaternion()), q = new THREE.Quaternion().setFromUnitVectors(from.normalize(), to.normalize()); o.quaternion.premultiply(p.clone().invert().multiply(q).multiply(p)); o.updateMatrixWorld(true); }
 function reachTo(a, b, c, t, pole) { const A = at(a), l1 = A.distanceTo(at(b)), l2 = at(b).distanceTo(at(c)), d = t.clone().sub(A), L = Math.min(d.length(), (l1 + l2) * 0.995); d.normalize(); const x = (l1 * l1 - l2 * l2 + L * L) / (2 * L), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)), n = pole.addScaledVector(d, -pole.dot(d)).normalize(), e = A.clone().addScaledVector(d, x).addScaledVector(n, h); turn(a, at(b).sub(A), e.sub(A)); const B = at(b); turn(b, at(c).sub(B), A.clone().addScaledVector(d, L).sub(B)); }
 const MOOD = { count: 'shut', cheer: 'happy', wave: 'happy', clap: 'happy', sad: 'sad', scratch: 'calm', look: 'calm' };

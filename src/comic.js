@@ -10,6 +10,7 @@ export function drawing(name) {
   else if (name === 'star') { for (let i = 0; i < 10; i++) { const a = (i / 5) * Math.PI - Math.PI / 2, r = i % 2 ? 24 : 54; x.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); } x.closePath(); x.stroke(); x.fill(); }
   else if (name === 'paper') { x.rect(34, 44, 60, 40); x.fill(); }
   else if (name === 'heart') { x.moveTo(64, 108); x.bezierCurveTo(4, 66, 22, 14, 64, 42); x.bezierCurveTo(106, 14, 124, 66, 64, 108); x.stroke(); x.fill(); }
+  else if (name === 'duck') { x.fillStyle = '#ffd21f'; x.moveTo(20, 66); x.quadraticCurveTo(26, 78, 46, 74); x.quadraticCurveTo(56, 72, 60, 62); x.bezierCurveTo(34, 20, 104, 4, 102, 48); x.bezierCurveTo(104, 60, 96, 64, 98, 72); x.bezierCurveTo(112, 118, 18, 126, 20, 66); x.closePath(); x.stroke(); x.fill(); x.beginPath(); x.fillStyle = '#ff7a1a'; x.moveTo(100, 38); x.lineTo(123, 48); x.lineTo(100, 57); x.closePath(); x.stroke(); x.fill(); x.beginPath(); x.fillStyle = INK; x.arc(83, 38, 6.5, 0, 7); x.fill(); }
   else { x.font = '900 118px "Bricolage Grotesque Variable", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 22; x.strokeText(name, 64, 68); x.fillText(name, 64, 68); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; made.set(name, t); return t;
 }
@@ -31,6 +32,20 @@ export class Disguise {
     this.body.position.y = k * (0.2 + Math.abs(s) * 0.05); this.body.rotation.z = k * s * 0.09; this.body.scale.set(1 / Math.sqrt(j), j, 1 / Math.sqrt(j));
     if (!this.eyes) return; const blink = this.t % 3.1 < 0.13; this.eyes.visible = !blink && (watching || k > 0.4); const lx = Math.sin(this.t * 0.9) > 0.2 ? 0.02 : Math.sin(this.t * 0.9) < -0.4 ? -0.022 : 0; this.pupils.forEach((p, i) => { p.position.x = (i ? 1 : -1) * 0.075 + lx; });
   }
+  remove() { this.root.removeFromParent(); }
+}
+
+/** A rubber duck: 30 cm of trouble. */
+let kit = null;
+export class Duck {
+  constructor() {
+    kit ??= (() => { const b = new THREE.SphereGeometry(1, 26, 18), p = b.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i), y = p.getY(i); if (z < 0 && y > -0.2) p.setY(i, y + z * z * 0.42); if (y < -0.55) p.setY(i, -0.55 - (y + 0.55) * -0.25); } b.computeVertexNormals(); const m = (color, e = 0.3) => new THREE.MeshStandardMaterial({ color, roughness: 0.38, emissive: color, emissiveIntensity: e }); return { b, s: new THREE.SphereGeometry(1, 20, 14), yellow: m('#ffcf14'), orange: m('#ff6f14'), black: new THREE.MeshBasicMaterial({ color: INK }), white: new THREE.MeshBasicMaterial({ color: '#ffffff' }) }; })();
+    this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body); this.t = Math.random() * 9; this.squash = 0;
+    const part = (g, m, x, y, z, sx, sy, sz) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = m === kit.yellow; this.body.add(o); };
+    part(kit.b, kit.yellow, 0, 0.1, 0, 0.14, 0.16, 0.18); part(kit.s, kit.yellow, 0, 0.285, 0.075, 0.108, 0.104, 0.108); part(kit.s, kit.orange, 0, 0.268, 0.192, 0.052, 0.02, 0.05); part(kit.s, kit.orange, 0, 0.247, 0.182, 0.04, 0.014, 0.036);
+    for (const u of [-1, 1]) { part(kit.s, kit.black, u * 0.052, 0.318, 0.158, 0.017, 0.024, 0.014); part(kit.s, kit.white, u * 0.048, 0.327, 0.17, 0.006, 0.008, 0.005); part(kit.s, kit.yellow, u * 0.132, 0.125, -0.015, 0.035, 0.062, 0.095); }
+  }
+  update(dt) { this.t += dt; this.squash = Math.max(0, this.squash - dt * 2); const beat = this.t % 2.6, hop = beat < 0.34 ? Math.sin((beat / 0.34) * Math.PI) : 0, y = 1 + hop * 0.12 - Math.sin(this.squash * 15) * this.squash * 0.3 + (beat > 0.34 && beat < 0.6 ? -Math.sin(((beat - 0.34) / 0.26) * Math.PI) * 0.12 : 0); this.body.position.y = hop * 0.07; this.body.scale.set(1 / Math.sqrt(y), y, 1 / Math.sqrt(y)); }
   remove() { this.root.removeFromParent(); }
 }
 

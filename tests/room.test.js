@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeRoom } from './helpers.js';
-import { REVEAL, PHASE, TIME, F, cleanName, makeCode, BREATH, SEARCH, LISTEN, GHOST, PEEK, POINTS } from '../shared/rules.js';
+import { REVEAL, PHASE, TIME, F, cleanName, makeCode, BREATH, SEARCH, LISTEN, GHOST, PEEK, POINTS, DUCKS } from '../shared/rules.js';
 
 const start = (cfg = {}, n = 2, seed = 1) => { // humans only, nobody else in the room
   const g = makeRoom({ cfg: { map: 'house', fill: 1, ...cfg } }, seed), ps = Array.from({ length: n }, (_, i) => g.room.join({ name: `P${i}`, av: 'otis', key: `k${i}` }));
@@ -129,4 +129,32 @@ test('peeking shows who is in plain view, costs points, warns everyone and runs 
 test('whole rounds with computer players that haunt and peek', () => {
   let boos = 0, peeks = 0; for (let k = 0; k < 6; k++) { const g = makeRoom({ cfg: { map: ['house', 'school', 'park'][k % 3], fill: 9, time: 180, seekers: 2 } }, 40 + k), p = g.room.join({ name: 'A', key: 'k' }); g.room.msg(p.id, { t: 'start' }); g.room.msg(p.id, { t: 'ready' }); const boo = g.room.boo.bind(g.room), peek = g.room.peek.bind(g.room); g.room.boo = (q) => { boos++; boo(q); }; g.room.peek = (q) => { peeks++; peek(q); }; g.run(TIME.hide + 175); }
   assert.ok(boos > 2, `boos ${boos}`); assert.ok(peeks > 1, `peeks ${peeks}`);
+});
+
+const duckless = (g) => { const [d] = g.room.ducks; return { x: d[1], y: d[2], z: d[3], id: d[0] }; };
+test('rubber ducks appear when seeking starts: apart, on open floor and away from home', async () => {
+  for (const map of ['house', 'school', 'park', 'depot', 'museum']) {
+    const g = start({ map }, 2, 7); assert.equal(g.room.ducks.length, 0); toSeek(g); const { ducks, level: L } = g.room; assert.equal(ducks.length, DUCKS.few, map);
+    for (const [id, x, y, z] of ducks) { assert.ok(L.free(x, y, z, 1.7), map); assert.ok(L.nav.path(L.base, { x, y, z }), map); assert.ok(Math.hypot(x - L.base.x, z - L.base.z) > 3, map); for (const o of ducks) if (o[0] !== id) assert.ok(Math.hypot(o[1] - x, o[3] - z) + Math.abs(o[2] - y) * 2 > 3, map); }
+    for (const p of g.ps) assert.equal(g.got(p.id, (m) => m.k === 'ducks').at(-1).at.length, DUCKS.few);
+  }
+});
+test('a hider who touches a duck gets points and quacks, and a seeker who could not see it learns later and is not told who', () => {
+  const g = start({}, 3); toSeek(g); const { room, hider: h, seeker: s } = g, d = duckless(g); put(s, room.level.base.x, room.level.base.y, room.level.base.z); const was = h.score; put(h, d.x, d.y, d.z); g.run(0.1);
+  assert.equal(h.ducks, 1); assert.ok(h.score >= was + POINTS.duck); assert.equal(room.ducks.length, DUCKS.few - 1); const seen = (id) => g.got(id, (m) => m.k === 'duck');
+  assert.deepEqual([seen(h.id)[0].by, seen(h.id)[0].n, seen(h.id)[0].of], [h.id, 1, DUCKS.few]); assert.equal(seen(g.hiders[1].id).length, 1);
+  if (!room.level.sees(s.x, s.y + 1.58, s.z, d.x, d.y + 0.3, d.z)) assert.equal(seen(s.id).length, 0); g.run(DUCKS.late + 0.2); assert.equal(seen(s.id).length, 1); assert.equal(seen(s.id)[0].by, undefined); assert.equal(seen(s.id)[0].n, undefined);
+});
+test('seekers, ghosts and people inside furniture cannot take ducks', () => {
+  const g = start({}, 3); toSeek(g); const { room, hiders: [h], seeker: s } = g, d = duckless(g); put(s, d.x, d.y, d.z); g.run(0.2); assert.equal(room.ducks.length, DUCKS.few);
+  put(s, room.level.base.x, room.level.base.y, room.level.base.z); put(h, d.x, d.y, d.z); h.spot = 0; g.run(0.2); assert.equal(room.ducks.length, DUCKS.few); room.found(s, h); Object.assign(h.haunt, { x: d.x, y: d.y, z: d.z }); g.run(0.2); assert.equal(room.ducks.length, DUCKS.few);
+});
+test('the last duck opens home early and pays every hider still in', () => {
+  const g = start({ time: 300 }, 3); toSeek(g); const { room, hiders: [h, o] } = g, was = o.score; assert.ok(room.baseAt > room.t + 60);
+  while (room.ducks.length) { const d = duckless(g); put(h, d.x, d.y, d.z); g.run(0.05); } g.run(0.2);
+  assert.equal(h.ducks, DUCKS.few); assert.ok(o.score >= was + POINTS.flock); assert.ok(g.got(o.id, (m) => m.k === 'base').length === 1); assert.equal(g.got(o.id, (m) => m.k === 'flock')[0].early, 1);
+  room.found(g.seeker, h); assert.equal(g.got(o.id, (m) => m.k === 'found')[0].ducks, DUCKS.few); assert.equal(h.carry, 0);
+});
+test('someone who comes back mid-round is told which ducks are left', () => {
+  const g = start({}, 3); toSeek(g); const { room, hider: h } = g, d = duckless(g); put(h, d.x, d.y, d.z); g.run(0.1); room.drop(h.id); room.join({ name: 'x', key: h.key }); const m = g.got(h.id, (q) => q.k === 'ducks').at(-1); assert.deepEqual([m.at.length, m.n, m.mine], [DUCKS.few - 1, 1, 1]);
 });

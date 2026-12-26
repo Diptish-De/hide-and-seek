@@ -2,7 +2,7 @@
 // and time, and gives it a send(id, message) function.
 import { getMap, MAP_IDS } from './maps/index.js';
 import { Level, RADIUS, STEP, STAND, CROUCH, EYE, EYE_CROUCH } from './level.js';
-import { MAX_PLAYERS, PHASE, TIME, SPEED, BREATH, NOISE, TAG, SEARCH, LISTEN, PEBBLES, WHISTLE_COOL, SAFE_RANGE, POINTS, MODES, SAY, EMOTES, CAST, F, REVEAL, DECOYS, FOOLED, GHOST, PEEK, autoSeekers, cleanName, tagOf } from './rules.js';
+import { MAX_PLAYERS, PHASE, TIME, SPEED, BREATH, NOISE, TAG, SEARCH, LISTEN, PEBBLES, WHISTLE_COOL, SAFE_RANGE, POINTS, MODES, SAY, EMOTES, CAST, F, REVEAL, DECOYS, FOOLED, GHOST, PEEK, DUCKS, autoSeekers, cleanName, tagOf } from './rules.js';
 import { Bot, BOT_NAMES } from './bots.js';
 
 const levels = new Map();
@@ -15,7 +15,7 @@ export class Room {
   constructor({ code, open = false, send, rand = Math.random, cfg = {} }) {
     this.code = code; this.open = open; this.send = send; this.rand = rand;
     this.t = 0; this.phase = PHASE.LOBBY; this.ends = 0; this.round = 0; this.seq = 0; this.nextId = 1;
-    this.players = new Map(); this.host = null; this.checked = new Map(); this.throws = []; this.decoys = [];
+    this.players = new Map(); this.host = null; this.checked = new Map(); this.throws = []; this.decoys = []; this.ducks = []; this.flock = 0; this.missing = [];
     this.cfg = { map: 'house', mode: 'classic', seekers: 0, fill: 6, time: 180, ...cfg };
     this.level = null; this.snapAt = 0; this.empty = 0; this.past = new Map(); // scores of people who left, by tag
   }
@@ -27,7 +27,7 @@ export class Room {
     const p = { id: this.nextId++, name: 'Player', av: 'otis', bot: null, role: 'wait', x: 0, y: 0, z: 0, yaw: 0, pitch: 0, flags: 0, spot: null, breath: 1, holding: false, score: 0, seeks: 0, last: 0, gone: 0, ready: false, ...o };
     this.players.set(p.id, p); this.fresh(p); return p;
   }
-  fresh(p) { Object.assign(p, { spot: null, breath: 1, holding: false, gaspLock: 0, pebbles: PEBBLES, whistleAt: -99, listenAt: -99, swingAt: -99, search: null, stepAt: 0, breathAt: 0, budget: 1, finds: 0, whistles: 0, round: 0, foundAt: null, foundBy: null, safeAt: null, hidIn: null, near: 0, seenBy: new Map(), survived: false, close: null, away: false, passed: false, haunt: null, hauntAt: 0, booAt: -99, nextBoo: 0, boos: 0, scaredAt: -99, stunned: 0, peeks: 0, peekUntil: -99, alarms: new Map(), turnAt: 0, listenDue: 0 }); }
+  fresh(p) { Object.assign(p, { spot: null, breath: 1, holding: false, gaspLock: 0, pebbles: PEBBLES, whistleAt: -99, listenAt: -99, swingAt: -99, search: null, stepAt: 0, breathAt: 0, budget: 1, finds: 0, whistles: 0, round: 0, foundAt: null, foundBy: null, safeAt: null, hidIn: null, near: 0, seenBy: new Map(), survived: false, close: null, away: false, passed: false, haunt: null, hauntAt: 0, booAt: -99, nextBoo: 0, boos: 0, scaredAt: -99, stunned: 0, peeks: 0, peekUntil: -99, ducks: 0, carry: 0, alarms: new Map(), turnAt: 0, listenDue: 0 }); }
 
   /** Returns the player, or a string saying why not. */
   join({ name, av, key }) {
@@ -73,7 +73,7 @@ export class Room {
       players: this.list.map((p) => ({ id: p.id, name: p.name, av: p.av, bot: !!p.bot, role: p.role, score: p.score, tag: p.tag, gone: !!p.gone, ready: p.ready })) };
   }
   announce() { this.all(this.state()); }
-  sync(p) { this.tell(p.id, { t: 'you', id: p.id, ...this.pose(p), pebbles: p.pebbles, spot: p.spot }); for (const [id, until] of this.checked) this.tell(p.id, { t: 'ev', k: 'checked', spot: id, for: until - this.t }); if (this.level && this.phase !== PHASE.LOBBY) this.tell(p.id, { t: 'ev', k: 'decoys', at: this.decoys }); }
+  sync(p) { this.tell(p.id, { t: 'you', id: p.id, ...this.pose(p), pebbles: p.pebbles, spot: p.spot }); for (const [id, until] of this.checked) this.tell(p.id, { t: 'ev', k: 'checked', spot: id, for: until - this.t }); if (this.level && this.phase !== PHASE.LOBBY) this.tell(p.id, { t: 'ev', k: 'decoys', at: this.decoys }); if (this.phase === PHASE.SEEK) this.tell(p.id, this.pond(p)); }
   pose(p) { return { x: r2(p.x), y: r2(p.y), z: r2(p.z), yaw: r2(p.yaw) }; }
 
   msg(id, m) {
@@ -122,7 +122,7 @@ export class Room {
     this.passHost(); this.fillBots();
     if (this.players.size < 2) { this.cfg.fill = Math.max(this.cfg.fill, 4); this.fillBots(); }
     const changed = this.level?.id !== this.cfg.map; this.level = levelOf(this.cfg.map); this.level.nav; this.round++;
-    this.checked.clear(); this.throws.length = 0; this.scatter();
+    this.checked.clear(); this.throws.length = 0; this.missing.length = 0; this.ducks = []; this.flock = 0; this.scatter();
     const n = this.players.size, k = Math.min(n - 1, this.cfg.seekers || autoSeekers(n));
     const order = this.list.map((p) => ({ p, w: p.seeks + this.rand() * 0.9 })).sort((a, b) => a.w - b.w).map((o) => o.p);
     order.forEach((p, i) => { this.fresh(p); p.role = i < k ? 'seek' : 'hide'; if (i < k) p.seeks++; p.wasSeek = i < k; p.ready = !!p.bot; });
@@ -141,6 +141,23 @@ export class Room {
       out.push([out.length + 1, r2(x), r2(y), r2(z), r2(this.rand() * 6.28)]);
     }
   }
+  /** Rubber ducks on open floor, well apart, and not where the seeker is standing. */
+  hatch() {
+    const { level: L } = this, n = L.nav, out = (this.ducks = []), want = this.players.size > 6 ? DUCKS.many : DUCKS.few; this.missing.length = 0;
+    for (let i = 0; i < 1500 && out.length < want; i++) {
+      const k = (this.rand() * n.n) | 0, x = n.x[k], y = n.y[k], z = n.z[k], ease = 1 - i / 1800; if (n.links[k].length < 8 || Math.hypot(x - L.base.x, z - L.base.z) < DUCKS.clear * ease || out.some((d) => Math.hypot(d[1] - x, d[3] - z) + Math.abs(d[2] - y) * 2 < DUCKS.apart * ease)) continue;
+      out.push([out.length + 1, r2(x), r2(y), r2(z), r2(this.rand() * 6.28)]);
+    }
+    this.flock = out.length; for (const p of this.players.values()) this.tell(p.id, this.pond(p));
+  }
+  pond(p) { const seek = p.role === 'seek', late = seek ? this.missing.filter((o) => o.to === p.id).map((o) => o.duck) : []; return { t: 'ev', k: 'ducks', at: [...this.ducks, ...late], n: seek ? 0 : this.flock - this.ducks.length, of: this.flock, mine: p.carry }; }
+  grab(p, i) {
+    const duck = this.ducks.splice(i, 1)[0], n = this.flock - this.ducks.length, L = this.level; p.ducks++; p.carry++; this.give(p, POINTS.duck, 'Duck'); this.noise(p, 'quack', NOISE.quack);
+    this.all({ t: 'ev', k: 'duck', id: duck[0], by: p.id, n, of: this.flock }, (q) => q.role !== 'seek');
+    for (const q of this.players.values()) if (q.role === 'seek' && !q.bot) { if (L.sees(q.x, this.eye(q), q.z, duck[1], duck[2] + 0.3, duck[3])) this.tell(q.id, { t: 'ev', k: 'duck', id: duck[0] }); else this.missing.push({ to: q.id, duck, at: this.t + DUCKS.late }); }
+    if (this.ducks.length) return; const early = this.t < this.baseAt; for (const q of this.list) if (q.role === 'hide') this.give(q, POINTS.flock, 'All the ducks');
+    if (early) this.baseAt = this.t - 0.01; this.all({ t: 'ev', k: 'flock', early: early ? 1 : 0 });
+  }
   /** Room for several people to count: the first on the spot, the rest on open floor next to them. */
   beside(b, i) {
     const L = this.level, got = [{ x: b.x, y: b.y, z: b.z }];
@@ -153,7 +170,7 @@ export class Room {
   place(p, i) { const s = this.level.spawns[i % this.level.spawns.length]; Object.assign(p, { x: s.x, y: s.y, z: s.z, yaw: s.yaw, pitch: 0 }); }
   go(phase, secs) {
     this.phase = phase; this.ends = this.t + secs; this.baseAt = Infinity;
-    if (phase === PHASE.SEEK) { this.baseAt = this.t + secs * TIME.baseOpens; this.seekStart = this.t; this.nervous = false; }
+    if (phase === PHASE.SEEK) { this.baseAt = this.t + secs * TIME.baseOpens; this.seekStart = this.t; this.nervous = false; this.hatch(); }
     this.announce();
     for (const p of this.list) p.bot?.phase(phase);
   }
@@ -161,7 +178,7 @@ export class Room {
     if (this.phase === PHASE.END) return;
     for (const p of this.list) if (p.role === 'hide') { p.score += POINTS.survive; p.round += POINTS.survive; p.survived = true; } else p.survived = !!p.safeAt;
     const len = this.t - this.seekStart, hid = this.list.filter((p) => !p.wasSeek && p.role !== 'wait'), away = hid.filter((p) => p.survived).length;
-    const row = (p) => ({ id: p.id, name: p.name, av: p.av, bot: !!p.bot, seek: !!p.wasSeek, finds: p.finds, whistles: p.whistles, boos: p.boos, round: p.round, score: p.score, survived: p.survived, safe: !!p.safeAt, found: p.foundAt == null ? null : r2(p.foundAt - this.seekStart), by: p.foundBy, in: p.hidIn });
+    const row = (p) => ({ id: p.id, name: p.name, av: p.av, bot: !!p.bot, seek: !!p.wasSeek, finds: p.finds, whistles: p.whistles, boos: p.boos, ducks: p.ducks, round: p.round, score: p.score, survived: p.survived, safe: !!p.safeAt, found: p.foundAt == null ? null : r2(p.foundAt - this.seekStart), by: p.foundBy, in: p.hidIn });
     const rows = this.list.filter((p) => p.role !== 'wait').map(row).sort((a, b) => b.round - a.round);
     const show = this.list.filter((p) => p.survived && !p.safeAt && p.role === 'hide').sort((a, b) => (b.spot != null) - (a.spot != null) || !!a.bot - !!b.bot || b.round - a.round).slice(0, REVEAL.most).map((p) => ({ id: p.id, spot: p.spot, x: r2(p.x), y: r2(p.y), z: r2(p.z), yaw: r2(p.yaw) }));
     if (this.open) { const o = MAP_IDS.filter((m) => m !== this.cfg.map); if (this.round % 2 === 0) this.cfg.map = this.pick(o); }
@@ -287,8 +304,8 @@ export class Room {
     if (q.role !== 'hide') return; const first = !this.list.some((h) => h.foundAt != null);
     q.foundAt = this.t; q.foundBy = p.id; const boxed = !!(q.flags & F.box); q.flags &= ~F.box; if (boxed) q.hidIn = 'disguise'; const spot = q.spot, a = this.at(q);
     p.finds++; this.give(p, POINTS.find + (first ? POINTS.first : 0), first ? 'First find' : 'Found');
-    if (spot != null) this.exit(q, true); q.role = 'out'; q.holding = false;
-    this.all({ t: 'ev', k: 'found', id: q.id, by: p.id, box: boxed ? 1 : 0, spot, x: r2(a.x), y: r2(a.y), z: r2(a.z) });
+    if (spot != null) this.exit(q, true); q.role = 'out'; q.holding = false; const lost = q.carry; q.carry = 0;
+    this.all({ t: 'ev', k: 'found', id: q.id, by: p.id, box: boxed ? 1 : 0, ducks: lost, spot, x: r2(a.x), y: r2(a.y), z: r2(a.z) });
     if (this.cfg.mode === 'infection') q.turnAt = this.t + 3.5;
     this.announce(); if (!q.turnAt) this.rise(q, a); this.checkEnd();
   }
@@ -356,6 +373,7 @@ export class Room {
     for (const [id, until] of this.checked) if (until < t) this.checked.delete(id);
     for (let i = this.throws.length - 1; i >= 0; i--) { const w = this.throws[i]; if (w.at <= t) { this.throws.splice(i, 1); this.noise({ x: w.x, y: w.y, z: w.z }, 'pebble', NOISE.pebble * w.v); } }
     const seek = phase === PHASE.SEEK;
+    for (let i = this.missing.length - 1; i >= 0; i--) if (this.missing[i].at <= t) { const o = this.missing.splice(i, 1)[0]; this.tell(o.to, { t: 'ev', k: 'duck', id: o.duck[0] }); }
     for (const p of this.players.values()) {
       const S = SPEED[p.role] ?? SPEED.hide; p.budget = Math.min(2.6, p.budget + S[p.flags & F.crouch ? 'crouch' : p.flags & F.run ? 'run' : 'walk'] * 1.18 * dt);
       if (p.bot) p.bot.tick(dt);
@@ -365,6 +383,7 @@ export class Room {
       if (p.bot && this.haunts(p)) this.botGhost(p);
       if (p.bot && phase === PHASE.HIDE && p.role === 'seek' && !p.peeks && this.ends - t < 20 && this.rand() < dt * 0.045) this.peek(p);
       if (p.role !== 'hide') continue;
+      if (seek && p.spot == null && this.ducks.length) { const i = this.ducks.findIndex((d) => Math.hypot(d[1] - p.x, d[3] - p.z) < DUCKS.reach && Math.abs(d[2] - p.y) < 1); if (i >= 0) this.grab(p, i); }
       // Breath: holding hides you from ears, until it runs out.
       if (p.holding && p.breath > 0 && t > p.gaspLock) { p.breath -= dt / BREATH.hold; if (p.breath <= 0) { p.breath = 0; p.holding = false; p.gaspLock = t + BREATH.lock; this.noise(p, 'gasp', NOISE.gasp); this.tell(p.id, { t: 'ev', k: 'gasp' }); } } else { if (t < p.gaspLock) p.holding = false; p.breath = Math.min(1, p.breath + dt / BREATH.back); }
       if (!seek) continue;
@@ -389,7 +408,7 @@ export class Room {
     if (this.t < this.snapAt) return; this.snapAt = this.t + 1 / 15 - 0.004;
     const rows = new Map();
     const count = this.phase === PHASE.HIDE || this.phase === PHASE.LOAD;
-    for (const p of this.players.values()) { if (p.role === 'wait') continue; const a = p.spot != null ? this.at(p) : p; rows.set(p.id, [p.id, r2(a.x), r2(a.y), r2(a.z), r2(p.yaw), r2(p.pitch), (p.flags & (7 | F.box)) | (p.role === 'seek' ? F.seek : 0) | (p.spot != null ? F.spot : 0) | (p.holding ? F.hold : 0) | (count && p.role === 'seek' && this.t > p.peekUntil ? F.count : 0), p.spot ?? -1]); }
+    for (const p of this.players.values()) { if (p.role === 'wait') continue; const a = p.spot != null ? this.at(p) : p; rows.set(p.id, [p.id, r2(a.x), r2(a.y), r2(a.z), r2(p.yaw), r2(p.pitch), (p.flags & (7 | F.box)) | (p.role === 'seek' ? F.seek : 0) | (p.spot != null ? F.spot : 0) | (p.holding ? F.hold : 0) | (count && p.role === 'seek' && this.t > p.peekUntil ? F.count : 0), p.spot ?? -1, p.flags & F.box ? 0 : p.carry]); }
     const ghosts = this.phase === PHASE.SEEK ? this.list.filter((p) => this.haunts(p) && (!p.bot || this.t - p.booAt < 1.6)).map((p) => [p.id, r2(p.haunt.x), r2(p.haunt.y), r2(p.haunt.z), r2(p.haunt.yaw), 0, F.ghost, -1]) : [];
     for (const q of this.players.values()) {
       if (q.bot || q.gone) continue; const out = q.role === 'seek' ? [] : ghosts.filter((g) => g[0] !== q.id);

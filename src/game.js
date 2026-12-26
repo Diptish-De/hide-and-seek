@@ -9,7 +9,7 @@ import { Avatar } from './avatar.js';
 import { probeLit } from './light.js';
 import { setAnisotropy, releaseProps } from './assets.js';
 import { sound } from './audio.js';
-import { Disguise, Sheet, SHEETS, drawing, PARTY } from './comic.js';
+import { Disguise, Duck, Sheet, SHEETS, drawing, PARTY } from './comic.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, damp = THREE.MathUtils.damp;
 const angle = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -35,13 +35,13 @@ class Actor {
     const c = document.createElement('canvas'), x = c.getContext('2d'), seek = this.info.role === 'seek'; c.width = 384; c.height = 72; x.font = '700 44px "Bricolage Grotesque Variable", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 9; x.lineJoin = 'round'; x.strokeStyle = 'rgba(12,13,16,.75)'; x.fillStyle = seek ? '#ff6a4f' : '#f3f1ea'; x.strokeText(this.info.name, 192, 38); x.fillText(this.info.name, 192, 38);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; this.label = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, fog: false })); this.label.scale.set(1.05, 0.197, 1); this.label.position.y = 1.8; this.root.add(this.label);
   }
-  push(T, r) { const l = this.buf.at(-1); if (l && T - l.T > 0.6) this.buf.length = 0; this.buf.push({ T, x: r[1], y: r[2], z: r[3], yaw: r[4], pitch: r[5], f: r[6], spot: r[7] }); if (this.buf.length > 24) this.buf.shift(); this.seen = T; }
+  push(T, r) { const l = this.buf.at(-1); if (l && T - l.T > 0.6) this.buf.length = 0; this.buf.push({ T, x: r[1], y: r[2], z: r[3], yaw: r[4], pitch: r[5], f: r[6], spot: r[7], ducks: r[8] ?? 0 }); if (this.buf.length > 24) this.buf.shift(); this.seen = T; }
   update(dt, T) {
     if (this.ghost) { this.ghost -= dt; if (this.sheet) { this.sheet.remove(); this.sheet = null; this.blob.visible = true; } if (this.ghost <= 0) { this.ghost = 0; this.root.visible = false; } else { this.root.visible = true; this.root.position.copy(this.pos); if (this.label) this.label.visible = !this.glad; if (this.box) { this.flags &= ~F.box; this.undress(); } if (this.avatar) { this.avatar.object.visible = true; this.avatar.mood = this.glad ? 'happy' : this.ghost > 1.1 ? 'shock' : 'sad'; this.avatar.update(dt, this.glad ? {} : { pose: 'sad' }); if (!this.ghost) this.avatar.mood = null; } return; } }
     const b = this.buf; if (!b.length) { this.root.visible = false; return; }
     while (b.length > 2 && b[1].T <= T) b.shift();
     const p = b[0], q = b[1] ?? p, k = q === p ? 0 : clamp((T - p.T) / (q.T - p.T), 0, 1), ox = this.pos.x, oz = this.pos.z;
-    this.pos.set(p.x + (q.x - p.x) * k, p.y + (q.y - p.y) * k, p.z + (q.z - p.z) * k); this.yaw = p.yaw + angle(p.yaw, q.yaw) * k; this.pitch = p.pitch + (q.pitch - p.pitch) * k; this.flags = q.f; this.spot = q.spot;
+    this.pos.set(p.x + (q.x - p.x) * k, p.y + (q.y - p.y) * k, p.z + (q.z - p.z) * k); this.yaw = p.yaw + angle(p.yaw, q.yaw) * k; this.pitch = p.pitch + (q.pitch - p.pitch) * k; this.flags = q.f; this.spot = q.spot; this.ducks = q.ducks;
     const on = T - this.seen < 0.28 && !(q.f & F.spot); if (on && !this.root.visible) { this.speed = 0; this.body = this.yaw; this.root.visible = true; } else if (!on) { this.root.visible = false; return; }
     const v = dt > 0 ? Math.hypot(this.pos.x - ox, this.pos.z - oz) / dt : 0; this.speed = damp(this.speed, Math.min(v, 7), 12, dt); this.pose(dt, v > 0.3 ? Math.atan2(this.pos.x - ox, this.pos.z - oz) : null);
   }
@@ -51,8 +51,15 @@ class Actor {
     if (this.label) { this.label.visible = !(this.g.role === 'seek' && this.info.role === 'hide') && this.pos.distanceToSquared(this.g.cam.position) > 4; this.label.position.y = this.flags & F.box ? 1.5 : this.flags & F.crouch ? 1.35 : 1.8; }
     this.root.position.copy(this.pos); const count = this.flags & F.count, a = this.avatar;
     this.body ??= this.yaw; const face = heading == null ? this.yaw : Math.abs(angle(this.yaw, heading)) > 2 ? heading + Math.PI : heading; this.body += angle(this.body, count ? this.yaw : face) * Math.min(1, dt * 10);
-    if (!a) return; a.object.rotation.y = this.body; a.headYaw = clamp(angle(this.body, this.yaw), -1.1, 1.1); a.headPitch = this.pitch; a.mood = count ? 'shut' : this.flags & F.hold ? 'puff' : this.fright > this.g.time ? 'shock' : this.info.role === 'seek' && this.speed > 2.6 ? 'happy' : null; a.update(dt, { speed: this.speed, crouch: !!(this.flags & F.crouch), pose: count ? 'count' : null }); this.dress(dt, seen);
+    if (!a) return; a.object.rotation.y = this.body; a.headYaw = clamp(angle(this.body, this.yaw), -1.1, 1.1); a.headPitch = this.pitch; a.mood = count ? 'shut' : this.flags & F.hold ? 'puff' : this.fright > this.g.time ? 'shock' : this.info.role === 'seek' && this.speed > 2.6 ? 'happy' : null; a.update(dt, { speed: this.speed, crouch: !!(this.flags & F.crouch), pose: count ? 'count' : null }); this.dress(dt, seen); this.balance(dt, seen);
     if (this.speed > 3.6 && !(this.flags & F.box)) { this.stride = (this.stride ?? 0) + this.speed * dt; if (this.stride > 1.15) { this.stride = 0; this.g.burst('puff', ['#fff3dc'], 1, this.pos.x, this.pos.y + 0.12, this.pos.z, { speed: 0.35, size: 0.26, life: 0.45, up: 0.3 }); } }
+  }
+  /** Ducks you have picked up ride on your head, wobbling. Under a disguise they are out of sight. */
+  balance(dt, seen) {
+    const n = this.flags & F.box ? 0 : this.ducks ?? 0, S = (this.stack ??= []), a = this.avatar; while (S.length > n) S.pop().remove(); while (S.length < n) { const d = new Duck(); d.squash = 1; d.body.traverse((o) => { o.castShadow = false; }); this.root.add(d.root); S.push(d); } if (!n || !a?.head) return;
+    const p = this.root.worldToLocal(a.head.getWorldPosition(V())), k = 0.62; this.sway = damp(this.sway ?? 0, Math.min(this.speed, 6) * 0.045, 6, dt); let x = p.x, y = p.y + a.top - 0.045, z = p.z; const back = V(-Math.sin(this.body), 0, -Math.cos(this.body)), t = this.g.time;
+    S.forEach((d, i) => { const w = Math.sin(t * (this.speed > 0.4 ? 11 : 2.2) - i * 0.7) * (0.006 + this.sway * 0.1) * (i + 1); d.root.position.set(x + back.x * this.sway * i * 0.35 + Math.cos(this.body) * w, y, z + back.z * this.sway * i * 0.35 - Math.sin(this.body) * w); d.root.rotation.set(0, this.body + (i % 2 ? 0.3 : -0.15), w * 2.5); d.root.scale.setScalar(k); d.root.visible = seen; d.update(dt); y += 0.345 * k; });
+    if (this.label) this.label.position.y += 0.08 + n * 0.345 * k;
   }
   /** Found, and floating about under a sheet. */
   drift(dt) {
@@ -69,7 +76,7 @@ class Actor {
     if (a) { a.object.visible = seen && this.box.up > 0.25; a.object.scale.set(0.8, 0.5, 0.8); } // only the feet show
   }
   undress() { this.box?.remove(); this.box = null; }
-  dispose() { this.dead = true; this.undress(); this.sheet?.remove(); this.avatar?.dispose(); this.label?.material.map.dispose(); this.root.removeFromParent(); }
+  dispose() { this.dead = true; this.undress(); this.stack?.forEach((d) => d.remove()); this.sheet?.remove(); this.avatar?.dispose(); this.label?.material.map.dispose(); this.root.removeFromParent(); }
 }
 
 export class Game {
@@ -85,7 +92,7 @@ export class Game {
   async loadMap(id, progress = () => {}) {
     if (this.world?.map.id === id) { progress(1); return; }
     const n = (this.loading = (this.loading ?? 0) + 1), map = getMap(id), w = await new World(this.r, map, this.q).load(progress); if (n !== this.loading) { w.dispose(); return this.pendingLoad; }
-    const old = this.world; this.world = w; this.scene = w.scene; this.level = levelOf(id); this.map = map; old?.dispose(); releaseProps(new Set([DISGUISE[id][0], ...map.props.map((p) => p.id)])); this.duds = new Map(); for (const a of this.actors.values()) a.undress();
+    const old = this.world; this.world = w; this.scene = w.scene; this.level = levelOf(id); this.map = map; old?.dispose(); releaseProps(new Set([DISGUISE[id][0], ...map.props.map((p) => p.id)])); this.duds = new Map(); this.pond = new Map(); for (const a of this.actors.values()) a.undress();
     this.r.toneMappingExposure = (map.exposure ?? 1) * 1.5; this.marks.clear(); this.bits.length = 0; for (const a of this.actors.values()) this.scene.add(a.root);
     this.torches = []; if (map.flashlight) for (let i = 0; i < (this.q.name === 'low' ? 1 : 3); i++) { const s = new THREE.SpotLight('#fff1d6', 0, 26, 0.5, 0.85, 1.4); this.scene.add(s, s.target); this.torches.push(s); }
     this.home = this.ring(); this.scene.add(this.home); this.resize();
@@ -109,6 +116,14 @@ export class Game {
   shout(id, mark = '!', color = '#ffd21f') { const a = this.actors.get(id); if (!a) return; const b = this.sprite(drawing(mark), color, 0.55, 0, 0, 0, { life: 0.95, through: true }); b.over = a; b.pop = true; a.fright = (this.time ?? 0) + 1.2; a.avatar?.pop(); if (a.box) a.box.squash = 1; }
   decoys(at) { for (const d of this.duds?.values() ?? []) d.remove(); this.duds = new Map(); if (!this.world) return; for (const [id, x, y, z, yaw] of at) { const d = new Disguise(this.world, false); d.root.position.set(x, y, z); d.root.rotation.y = yaw; this.scene.add(d.root); this.duds.set(id, d); } }
   dud(m) { const d = this.duds?.get(m.id); if (d) { d.remove(); this.duds.delete(m.id); } this.burst('puff', ['#fff6e4', '#ffe3b8'], 9, m.x, m.y + 0.5, m.z, { speed: 2, size: 0.4, life: 0.6, up: 1 }); }
+  /** Rubber ducks on the floor. Hiders and ghosts also get a little marker they can see through walls. */
+  ducks(at) { for (const d of this.pond?.values() ?? []) this.unduck(d); this.pond = new Map(); if (!this.world) return; for (const [id, x, y, z, yaw] of at) { const d = new Duck(), m = new THREE.Sprite(new THREE.SpriteMaterial({ map: drawing('duck'), transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false, sizeAttenuation: false })); d.root.position.set(x, y, z); d.root.rotation.y = yaw; d.root.scale.setScalar(1.25); m.position.set(x, y + 0.75, z); m.renderOrder = 8; m.visible = false; d.mark = m; this.scene.add(d.root, m); this.pond.set(id, d); } }
+  unduck(d) { d.remove(); d.mark.removeFromParent(); d.mark.material.dispose(); }
+  duck(id) { const d = this.pond?.get(id); if (!d) return null; const { x, y, z } = d.root.position; this.unduck(d); this.pond.delete(id); this.burst('star', ['#ffd21f', '#ffffff'], 7, x, y + 0.3, z, { speed: 1.8, size: 0.16, life: 0.6, up: 1.8, fall: 4 }); return { x, y, z }; }
+  paddle(dt) {
+    if (!this.pond?.size) return; const c = this.focus ?? this.cam.position, show = this.mode === 'play' && this.phase === PHASE.SEEK && this.role !== 'seek' && !this.star, zoom = Math.tan((this.cam.fov * Math.PI) / 360);
+    for (const d of this.pond.values()) { const p = d.root.position, dx = c.x - p.x, dz = c.z - p.z, dist = Math.hypot(dx, dz); d.update(dt); if (dist < 5) d.root.rotation.y += angle(d.root.rotation.y, Math.atan2(dx, dz)) * Math.min(1, dt * 5); d.mark.visible = show && dist > 2.2; d.mark.scale.setScalar((this.portrait ? 0.085 : 0.125) * zoom * clamp(1.25 - dist / 60, 0.7, 1.2)); d.mark.material.opacity = clamp((dist - 2.2) / 1.5, 0, 1) * 0.92; }
+  }
   crossTex() { return (this._x ??= this.chalk((x, s) => { x.lineWidth = s * 0.09; x.beginPath(); x.moveTo(s * 0.25, s * 0.24); x.lineTo(s * 0.76, s * 0.78); x.moveTo(s * 0.77, s * 0.25); x.lineTo(s * 0.24, s * 0.75); x.stroke(); })); }
   circleTex() { return (this._c ??= this.chalk((x, s) => { x.lineWidth = s * 0.045; for (let k = 0; k < 2; k++) { x.beginPath(); x.ellipse(s / 2, s / 2, s * 0.42 - k * 6, s * 0.4, k, 0.2, 6.1); x.stroke(); } })); }
 
@@ -131,7 +146,7 @@ export class Game {
     this.bits.push({ s: s.root, t: 0, life: 1.25, done: () => s.remove(), fn: (t) => { const k = t / 1.25, e = Math.min(1, t * 7); s.root.position.set(this.p.x + Math.sin(this.yaw) * d, c.position.y - 0.62 - e * 0.5 + this.pitch * d + k * k * 0.9, this.p.z + Math.cos(this.yaw) * d); s.root.rotation.y = this.yaw + Math.PI; s.root.scale.setScalar(0.35 + e * 0.75); s.update(t - last); last = t; } });
   }
   clear() { this.haunt = null; for (const a of this.actors.values()) a.dispose(); this.actors.clear(); this.star = this.shot = null; this.role = null; this.spot = null; }
-  setPhase(ph) { if (ph === this.phase) return; this.phase = ph; this.reveal(null); for (const a of this.actors.values()) a.glad = false; this.baseOpen = false; this.offset = null; if (ph === PHASE.LOAD || ph === PHASE.HIDE) { for (const m of this.marks.values()) m.life = 0; this.watching = null; } if (ph !== PHASE.SEEK) this.haunt = null; this.peekEnd = 0; }
+  setPhase(ph) { if (ph === this.phase) return; this.phase = ph; this.reveal(null); for (const a of this.actors.values()) a.glad = false; this.baseOpen = false; this.offset = null; if (ph === PHASE.LOAD || ph === PHASE.HIDE) { for (const m of this.marks.values()) m.life = 0; this.watching = null; this.ducks([]); this.carry = 0; } if (ph !== PHASE.SEEK) this.haunt = null; this.peekEnd = 0; }
   you(m) { Object.assign(this.p, { x: m.x, y: m.y, z: m.z, vy: 0 }); this.yaw = m.yaw; this.pitch = 0; this.vx = this.vz = 0; this.spot = m.spot ?? null; this.sm = null; if (m.pebbles != null) this.pebbles = m.pebbles; }
   fix(m) { const d = Math.hypot(this.p.x - m.x, this.p.z - m.z); if (d > 0.05) Object.assign(this.p, { x: m.x, y: m.y, z: m.z }); }
   intoSpot(m) { const was = this.spot; this.spot = m.id; if (m.id != null) { const s = this.level.spots[m.id]; this.yaw = s.yaw; this.pitch = 0; this.crouched = this.boxed = false; const g = this.world.spotFx.get(m.id); if (g) g.visible = false; sound.play('cloth', { gain: 0.4 }); } else { const g = this.world.spotFx.get(m.was ?? was); if (g) g.visible = true; if (m.x != null) this.you({ ...m, spot: null }); } this.vx = this.vz = 0; }
@@ -158,7 +173,7 @@ export class Game {
   pebble(pts) { const m = new THREE.Mesh((this._peb ??= new THREE.DodecahedronGeometry(0.035, 0)), (this._pebm ??= probeLit(new THREE.MeshStandardMaterial({ color: '#a59c8c', roughness: 0.9 })))); this.scene.add(m); this.bits.push({ s: m, t: 0, life: pts.length * 0.04 + 6, pts }); }
 
   /** Leaves someone standing there, looking sorry for themselves, for a moment after they are found. */
-  caught(m) { const a = this.actors.get(m.id); if (!a) return; this.burst('star', ['#ffd21f', '#ff8a3c', '#ffffff'], 12, m.x, m.y + 1, m.z, { speed: 2.6, size: 0.24, life: 0.8, up: 2.6, fall: 4 }); a.avatar?.pop(); a.pos.set(m.x, m.y, m.z); if (m.spot != null) { const s = this.level.spots[m.spot]; a.pos.set(s.ox, s.y, s.oz); a.pos.y = Math.max(m.y, this.level.ground(s.ox, s.oz, s.y + 0.4)); if (a.avatar) a.avatar.object.rotation.y = s.yaw; } a.ghost = 1.7; }
+  caught(m) { const a = this.actors.get(m.id); if (!a) return; if (m.ducks) { a.ducks = 0; a.stack?.splice(0).forEach((d) => d.remove()); this.burst('duck', ['#ffffff'], m.ducks * 2, m.x, m.y + 1.5, m.z, { speed: 1.8, size: 0.34, life: 1.1, up: 3.4, fall: 7 }); } this.burst('star', ['#ffd21f', '#ff8a3c', '#ffffff'], 12, m.x, m.y + 1, m.z, { speed: 2.6, size: 0.24, life: 0.8, up: 2.6, fall: 4 }); a.avatar?.pop(); a.pos.set(m.x, m.y, m.z); if (m.spot != null) { const s = this.level.spots[m.spot]; a.pos.set(s.ox, s.y, s.oz); a.pos.y = Math.max(m.y, this.level.ground(s.ox, s.oz, s.y + 0.4)); if (a.avatar) a.avatar.object.rotation.y = s.yaw; } a.ghost = 1.7; }
 
   /** Time is up: show where a survivor was all along. The camera finds itself a clear view of them. */
   reveal(m) {
@@ -175,7 +190,7 @@ export class Game {
     const playing = this.mode === 'play'; if (playing) this.control(dt);
     for (const [id, a] of this.actors) if (id !== this.me || this.star === a) a.update(dt, T);
     if (playing) { this.self(dt); this.view(dt); } else this.stage?.(dt);
-    this.lamps(dt); this.things(dt); this.world.update(dt, playing ? this.focus ?? this.cam.position : this.cam.position);
+    this.lamps(dt); this.things(dt); this.paddle(dt); this.world.update(dt, playing ? this.focus ?? this.cam.position : this.cam.position);
     const e = this.cam.position; sound.listen(e, this.mode === 'play' ? this.yaw : 0, 0); this.post.render(this.time); this.pace(dt);
   }
   pace(dt) { // drop resolution before dropping frames
@@ -223,7 +238,7 @@ export class Game {
   self(dt) {
     if (this.haunt && this.phase === PHASE.SEEK) { const a = this.actors.get(this.me); if (!a) return; a.root.visible = this.floating && this.time > this.riseAt - 0.4 && (this.camDist ?? 2) > 0.6; a.pos.set(this.haunt.x, this.haunt.y, this.haunt.z); a.yaw = this.yaw; a.speed = this.speed ?? 0; a.flags = F.ghost; a.pose(dt, null); return; }
     const a = this.actors.get(this.me); if (!a || this.star === a) return; const counting = this.role === 'seek' && this.phase !== PHASE.SEEK, alive = this.role === 'hide' || this.role === 'seek'; const show = alive && this.spot == null && (this.role === 'hide' || (counting && !this.peeking) || this.phase === PHASE.END) && (counting || (this.camDist ?? 2) > 0.5); a.root.visible = show; if (!show) return;
-    a.pos.set(this.p.x, this.p.y, this.p.z); a.yaw = this.yaw; a.pitch = this.pitch; a.flags = counting ? F.count : (this.flags ?? 0) | (this.held ? F.hold : 0); if (counting) a.yaw = this.level.base.yaw; a.speed = damp(a.speed, this.phase === PHASE.HIDE || this.phase === PHASE.SEEK ? this.speed ?? 0 : 0, 14, dt); const mv = Math.hypot(this.vx ?? 0, this.vz ?? 0) > 0.4 && a.speed > 0.3; a.pose(dt, mv ? Math.atan2(this.vx, this.vz) : null);
+    a.pos.set(this.p.x, this.p.y, this.p.z); a.yaw = this.yaw; a.pitch = this.pitch; a.ducks = this.role === 'hide' ? this.carry ?? 0 : 0; a.flags = counting ? F.count : (this.flags ?? 0) | (this.held ? F.hold : 0); if (counting) a.yaw = this.level.base.yaw; a.speed = damp(a.speed, this.phase === PHASE.HIDE || this.phase === PHASE.SEEK ? this.speed ?? 0 : 0, 14, dt); const mv = Math.hypot(this.vx ?? 0, this.vz ?? 0) > 0.4 && a.speed > 0.3; a.pose(dt, mv ? Math.atan2(this.vx, this.vz) : null);
   }
   /** Who a spectator is following. */
   target() {

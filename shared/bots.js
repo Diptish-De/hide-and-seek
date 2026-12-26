@@ -80,6 +80,7 @@ export class Bot {
     }
     if (p.spot != null) {
       if (go && ph === PHASE.SEEK) {
+        if (this.duckRun(p)) { r.exit(p); this.goTo(this.target, 'walk'); return; }
         if (this.homeRun(p)) { r.exit(p); return; }
         if (this.chance(0.012 * this.cheek) && p.near > 12) r.whistle(p);
         if (p.near > 11 && r.t - p.spotAt > 50 && this.chance(0.01)) { r.exit(p); this.pickHide(null); this.gait = 'crouch'; }
@@ -93,12 +94,20 @@ export class Bot {
     }
     if (this.mode === 'flee' && go && r.t - this.fleeing > 1.6) { if (t && this.td < 8) { this.fleeing = r.t; this.pickHide(t); this.mode = 'flee'; } else if (!t) this.mode = this.path ? 'go' : 'stay'; }
     if (go && this.mode !== 'home' && this.mode !== 'flee' && this.homeRun(p)) return;
+    if (go && ph === PHASE.SEEK && this.mode === 'stay' && this.duckRun(p)) { this.goTo(this.target, 'walk'); return; }
     if (this.mode === 'home' && go && t && this.td < 5) { this.mode = 'flee'; this.fleeing = r.t; this.pickHide(t); this.mode = 'flee'; }
     if (ph === PHASE.SEEK && this.mode === 'go' && this.gait === 'run' && p.near < 12) this.gait = 'crouch';
     if (!this.walk(dt)) return;
+    if (this.mode === 'duck') return this.pickHide(null);
     if (this.mode === 'stay') { if (go && this.chance(0.004)) this.pickHide(null); return; }
     if (this.want != null) { if (!t || this.td > 5 || !this.chance(0.7)) r.enter(p, this.want); if (p.spot == null && (this.fail = (this.fail || 0) + 1) > 3) { this.fail = 0; this.pickHide(t); return; } if (p.spot != null) { this.want = null; this.mode = 'stay'; } return; }
     if (this.mode !== 'home') { this.mode = 'stay'; this.squat = true; this.dress = this.chance(0.65); }
+  }
+  /** Fancy a duck? Only when the coast is clear, and the last two are left for people. */
+  duckRun(p) {
+    const { r } = this; if (!r.ducks.length || this.cheek < 0.3 || p.near < 13 || r.t - r.seekStart < 15 || !this.chance(0.02 * this.cheek) || (r.ducks.length <= 2 && r.humans.some((q) => q.role === 'hide'))) return false;
+    const a = r.at(p), d = r.ducks.map(([, x, y, z]) => ({ x, y, z })).sort((m, n) => D(m, a) - D(n, a))[0]; if (D(d, a) > 20) return false;
+    this.mode = 'duck'; this.want = null; this.squat = this.dress = false; this.jams = 0; this.target = d; return true;
   }
   homeRun(p) {
     const { r, L } = this; if (r.t < r.baseAt || this.brave < 0.35) return false;

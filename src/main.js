@@ -10,7 +10,7 @@ import { Stage } from './stage.js';
 
 const $ = (s) => document.querySelector(s), q = new URLSearchParams(location.search), store = localStorage;
 const me = { name: store.getItem('hush.name') || '', av: CAST.includes(store.getItem('hush.av')) ? store.getItem('hush.av') : CAST[(Math.random() * CAST.length) | 0] };
-let link = null, room = null, id = 0, phase = null, role = null, ends = 0, searchAt = 0, searching = null, whistleAt = -99, listenAt = -99, hidersLeft = 0, booAt = -99, peeks = 0, solo = false, wake = null, checked = new Map(), baseOpen = false;
+let link = null, room = null, id = 0, phase = null, role = null, ends = 0, searchAt = 0, searching = null, whistleAt = -99, listenAt = -99, hidersLeft = 0, booAt = -99, peeks = 0, flock = [0, 0], solo = false, wake = null, checked = new Map(), baseOpen = false;
 
 const canvas = $('#view'), input = new Input(canvas, $('#pad')), game = new Game(canvas, input), ui = new UI(command), stage = new Stage(game);
 document.body.classList.toggle('touch', input.touch); ui.touch = input.touch; if (input.touch) $('#pad').hidden = false;
@@ -28,6 +28,7 @@ const TIP = {
   seek: () => T('Gold marks show where a noise came from. Listen picks up breathing nearby.', 'Gold marks show where a noise came from. Press Q to listen for breathing nearby.'),
   ghost: () => T('You can float through walls. Get next to a wardrobe or a seeker and press Boo.', 'You can float through walls. Get next to a wardrobe or a seeker and click to go boo.'),
   peek: () => T('Press the eye to peek through your fingers. It costs points and they will know.', 'Click to peek through your fingers. It costs points and they will know.'),
+  duck: () => 'Find all the rubber ducks and home opens early. They do quack, though.',
   home: () => 'Get out and run to the chalk circle where the counting happened. Reach it and you are safe.',
 };
 function tip(k, after = 0) { if (tips.has(k)) return; const r = room; setTimeout(() => { if (room?.round !== r?.round || tips.has(k) || !(can() || game.floating) || ui.screen !== 'play' || game.time < (game.stun ?? 0)) return; tips.add(k); store.setItem('hush.tips', JSON.stringify([...tips])); ui.toast(TIP[k]()); }, after); }
@@ -119,7 +120,7 @@ async function prepare(m) {
 function begin(ph, late) {
   game.mode = 'play'; input.active = true; ui.show('play'); $('#still').classList.add('gone'); sound.ambience(game.map.ambience); input.lock(); searching = null;
   if (ph === PHASE.HIDE) { ui.tally(-1); peeks = PEEK.times; if (role === 'seek') tip('peek', 3600); if (role === 'seek') ui.call('You are seeking', 'Eyes shut. Keep your ears open.', 'red'); else if (role === 'hide') ui.call('Hide', `${TIME.hide} seconds. ${input.touch ? 'Push the stick further to run.' : 'Hold Shift to run.'}`, 'gold'); if (role === 'hide') tip('hide', 3000); }
-  if (ph === PHASE.SEEK) { ui.tally(-1); if (late || role === 'wait') return ui.call('Round in progress', 'You join the next one. Watch for now.'); sound.bell(2); if (role === 'seek') { if (!late) { game.yaw = game.openYaw(); game.pitch = 0; } ui.call('Ready or not', 'Here you come.', 'red'); tip('seek', 3000); } else if (role === 'hide') ui.call('They are looking', 'Stay quiet.', '', 2200); }
+  if (ph === PHASE.SEEK) { ui.tally(-1); if (late || role === 'wait') return ui.call('Round in progress', 'You join the next one. Watch for now.'); sound.bell(2); if (role === 'seek') { if (!late) { game.yaw = game.openYaw(); game.pitch = 0; } ui.call('Ready or not', 'Here you come.', 'red'); tip('seek', 3000); } else if (role === 'hide') { ui.call('They are looking', 'Stay quiet.', '', 2200); tip('duck', 5200); } }
 }
 
 function onEvent(m) {
@@ -145,6 +146,9 @@ function onEvent(m) {
     case 'listening': sound.listenStart(); return ui.call('Listening…', 'Stand still', '', LISTEN.wait * 1000);
     case 'pings': if (!m.at.length) ui.toast('Not a sound nearby.'); return game.pings(m.at);
     case 'decoys': return game.decoys(m.at);
+    case 'ducks': game.ducks(m.at); game.carry = m.mine; flock = [m.n, m.of]; return;
+    case 'duck': { const at = game.duck(m.id); if (m.n == null) return; flock = [m.n, m.of]; if (m.by === id) { game.carry = (game.carry ?? 0) + 1; sound.quack(); buzz(40); } else ui.feed([el('b', nameOf(m.by)), ' grabbed a duck']); return at; }
+    case 'flock': game.early = !!m.early; if (!m.early) ui.call('All the ducks!', role === 'hide' ? '+50 for everyone still hiding' : '', 'gold', 2600); return sound.quack(null, 0.7);
     case 'dud': sound.boing(m); game.dud(m); if (m.by === id) ui.call(`Just a ${dress()}`, '', '', 1100); return;
     case 'spotted': game.shout(m.id); sound.eek(m.id === id ? null : game.actors.get(m.id)?.pos); if (m.id === id) { game.shake = 0.6; buzz(60); ui.call('They see you!', '', 'red', 1000); } return;
     case 'haunt': game.rise(m); booAt = -99; if (role === 'out') setTimeout(() => game.floating && ui.call('You are a ghost', 'Go and cause trouble.', '', 2400), 2000); return tip('ghost', 4600);
@@ -159,7 +163,7 @@ function onEvent(m) {
     case 'pebbles': game.pebbles = m.n; return;
     case 'emote': game.actors.get(m.id)?.avatar?.gesture(m.e, 2.2); return;
     case 'swing': game.actors.get(m.id)?.avatar?.gesture('reach', 0.7); return;
-    case 'base': game.baseOpen = baseOpen = true; if (role === 'hide') tip('home', 3500); sound.bell(2); return role === 'hide' ? ui.call('Home is open', 'Touch the chalk circle to be safe.', 'gold', 3200) : role === 'seek' ? ui.call('Home is open', 'They will run for the chalk circle.', '', 3000) : null;
+    case 'base': { const early = game.early; game.early = false; game.baseOpen = baseOpen = true; if (role === 'hide') tip('home', 3500); sound.bell(2); return role === 'hide' ? ui.call(early ? 'All the ducks!' : 'Home is open', early ? 'Home is open early. Run!' : 'Touch the chalk circle to be safe.', 'gold', 3200) : role === 'seek' ? ui.call(early ? 'They got all the ducks' : 'Home is open', early ? 'Home is open early.' : 'They will run for the chalk circle.', '', 3000) : null; }
     case 'nervous': return role === 'hide' ? ui.call('You could not help it', 'Everyone still hiding just whistled.', 'red') : role === 'seek' ? ui.call('Hear that?', 'Everyone still hiding just whistled.', 'gold') : null;
   }
 }
@@ -198,7 +202,8 @@ function hud(dt) {
   ui.dot(seek && live ? (prey ? 'hot' : spot && !busy ? 'warm' : '') : hide && !inside ? (spot ? 'warm' : '') : null); ui.ring(searching != null ? Math.min(1, (now() - searchAt) / SEARCH.time) : 0); if (searching != null && now() - searchAt > SEARCH.time + 1) searching = null;
   const near = game.near ?? 99, h = hide && live ? sound.heart(dt, near) : 0; ui.dread((hide && live ? Math.max(0, 1 - near / 9) * 0.35 + h * 0.4 : 0)); ui.breath(hide && live, game.breath ?? 1, game.held, near); ui.wind(can() && !inside ? game.run ?? 1 : 1);
   const o = role === 'out' || role === 'safe' || role === 'wait' ? game.target() : null; const ghost = game.floating, booIn = Math.max(0, GHOST.cool - (now() - booAt)); ui.watch(ghost ? null : o?.info.name, hidersLeft + 1 > 1, ghost);
-  ui.goal(phase === PHASE.HIDE ? (hide ? 'to hide' : 'until you open your eyes') : `${hidersLeft} still hiding${baseOpen && hide ? '. Home is open' : ''}`); if (role === 'hide' && !live) ui.goal('until they come looking');
+  ui.goal(phase === PHASE.HIDE ? (hide ? 'to hide' : 'until you open your eyes') : baseOpen && hide ? `${hidersLeft} hiding. Home is open` : `${hidersLeft} still hiding`); if (role === 'hide' && !live) ui.goal('until they come looking');
+  ui.flock(live && !seek ? flock : [0, 0]);
   const tooSoon = now() - whistleAt < WHISTLE_COOL, listenIn = Math.max(0, game.listenIn ?? 0), torch = game.map.flashlight, pb = game.pebbles ?? 3;
   if (input.touch) $('#pad .stick').hidden = !(can() || game.haunt) || counting || inside;
   if (input.touch) ui.pad(ghost ? { primary: [booIn > 0 ? `Boo ${Math.ceil(booIn)}` : 'Boo', 'ghost', booIn > 0 ? 'dead' : 'hot'] } : counting ? { primary: [`Peek ${peeks}`, 'eye', peeks ? '' : 'dead'] } : !can() ? {} : hide ? { primary: inside ? ['Get out', 'door', ''] : ['Hide', 'door', spot ? 'hot' : 'dead'], breath: live ? ['Hold breath', 'breath', game.held ? 'lit' : ''] : null, box: inside ? null : [dress()[0].toUpperCase() + dress().slice(1), 'box', game.boxed ? 'lit' : ''], crouch: inside ? null : ['Crouch', 'crouch', game.crouched ? 'lit' : ''], throw: inside || !pb ? null : [`Pebble ${pb}`, 'pebble', ''], signal: live ? ['Whistle', 'whistle', tooSoon ? 'dead' : ''] : null, torch: torch && !inside ? ['Torch', 'torch', game.torch ? 'lit' : ''] : null }
