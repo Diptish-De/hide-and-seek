@@ -76,9 +76,9 @@ export class Kit {
   size(id, s = 1) { const z = SIZES[id]; if (!z) throw new Error(`${this.id}: unknown prop ${id}`); return z.map((v) => v * s); }
 
   /** Place a model. solid: true (its box), false, or [w,h,d]. see: legs you can look through. */
-  prop(id, x, z, { y = 0, yaw = 0, s = 1, solid = true, see = false, h } = {}) {
+  prop(id, x, z, { y = 0, yaw = 0, s = 1, solid = true, see = false, h, far } = {}) {
     const [w, ph, d] = this.size(id, s), r = (yaw * Math.PI) / 180;
-    this.props.push({ id, x, y, z, yaw: r, s });
+    this.props.push({ id, x, y, z, yaw: r, s, far });
     if (solid) {
       const [sw, sh, sd] = Array.isArray(solid) ? solid : [w * 0.94, h ?? ph, d * 0.94];
       this.solids.push({ x, z, y0: y, y1: y + sh, hx: sw / 2, hz: sd / 2, yaw: r, see, prop: id });
@@ -95,6 +95,9 @@ export class Kit {
     this.spots.push({ id: this.spots.length, kind, x, y, z, yaw: a, ox: x + sx * out, oz: z + cz * out, ex: x + sx * peek, ey: y + eye, ez: z + cz * peek, r });
     return this;
   }
+
+  /** A run of books on a shelf, `w` long. */
+  books(x, z, { y = 0, yaw = 0, w = 0.44 } = {}) { this.fx.push({ type: 'books', x, y, z, yaw: (yaw * Math.PI) / 180, w, seed: this.fx.length }); return this; }
 
   /** Round rail between two points. */
   rail(x0, y0, z0, x1, y1, z1, mat = 'walnut', r = 0.03) { this.fx.push({ type: 'rail', x: x0, y: y0, z: z0, yaw: 0, to: [x1 - x0, y1 - y0, z1 - z0], r, mat }); return this; }

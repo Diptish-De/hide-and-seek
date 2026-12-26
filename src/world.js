@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MATERIALS } from '../shared/materials.js';
 import { loadProp, loadSky, loadTex } from './assets.js';
 import { loadVolume, probe, probeLit } from './light.js';
@@ -47,7 +48,7 @@ export class World {
     const d = MATERIALS[id]; if (!d) throw new Error(`material ${id}`);
     const mat = new THREE.MeshStandardMaterial({ color: d.tint || d.color || '#fff', roughness: d.rough ?? 0.9, metalness: d.metal ?? 0 });
     mat.name = id; mat.userData.m = d.m || 1; mat.envMapIntensity = 1;
-    if (d.glass) { mat.transparent = true; mat.opacity = d.glass; mat.depthWrite = false; }
+    if (d.glass) { mat.transparent = true; mat.opacity = d.glass; mat.depthWrite = false; if (d.glass < 0.5) { mat.color.multiplyScalar(0.25); mat.opacity *= 0.7; } }
     if (d.emit) { mat.emissive.set('#fff3df'); mat.emissiveIntensity = d.emit; }
     if (d.tex) {
       const set = (k, slot) => loadTex(d.tex, k).then((t) => { mat[slot] = t; mat.needsUpdate = true; }).catch(() => {});
@@ -88,18 +89,19 @@ export class World {
     src.updateMatrixWorld(true);
     // Split far-apart copies into tiles so the camera can cull them.
     const tiles = new Map(), T = this.map.tile ?? 12;
-    for (const p of list) { const k = `${Math.floor(p.x / T)},${Math.floor(p.z / T)}`; if (!tiles.has(k)) tiles.set(k, []); tiles.get(k).push(p); }
+    for (const p of list) { const k = `${Math.floor(p.x / T)},${Math.floor(p.z / T)}${p.far ? 'f' : ''}`; if (!tiles.has(k)) tiles.set(k, []); tiles.get(k).push(p); }
     src.traverse((o) => {
       if (!o.isMesh) return;
+      o.geometry.morphAttributes = {};
       const mat = o.material; mat.envMapIntensity = 1;
       const leafy = mat.alphaTest > 0 || mat.transparent;
       if (leafy) { mat.transparent = false; mat.alphaTest = Math.max(0.35, mat.alphaTest || 0); mat.side = THREE.DoubleSide; }
-      if (/^(oak|ash|aspen|pine|bush|shrub|fern)/.test(id)) { mat.roughness = 0.95; if (mat.alphaTest > 0) { mat.normalMap = null; mat.shadowSide = THREE.DoubleSide; this.sway(mat, id); } }
+      if (/^(oak|ash|aspen|pine|bush|shrub|fern)/.test(id)) { mat.roughness = 0.95; if (mat.alphaTest > 0) { mat.color.set(/^(oak|ash|bush)/.test(id) ? '#8fb060' : /^pine/.test(id) ? '#7f9f6a' : '#c9c39a'); mat.normalMap = null; mat.shadowSide = THREE.DoubleSide; this.sway(mat, id); } }
       probeLit(mat, mat.userData.sway);
       for (const ps of tiles.values()) {
         const mesh = new THREE.InstancedMesh(o.geometry, mat, ps.length);
         ps.forEach((p, i) => mesh.setMatrixAt(i, m4.compose(new THREE.Vector3(p.x, p.y, p.z), q.setFromAxisAngle(up, p.yaw), new THREE.Vector3(p.s, p.s, p.s)).multiply(o.matrixWorld)));
-        mesh.computeBoundingSphere(); mesh.castShadow = mesh.receiveShadow = true; mesh.name = id; this.scene.add(mesh);
+        mesh.computeBoundingSphere(); mesh.castShadow = !ps[0].far; mesh.receiveShadow = true; mesh.name = id; this.scene.add(mesh);
       }
     });
   }
@@ -107,17 +109,24 @@ export class World {
   sway(mat, id) {
     const t = (this.uTime ??= { value: 0 }), k = /^(oak|ash|pine|aspen)/.test(id) ? 0.05 : 0.02;
     const f = (s) => { s.uniforms.uT = t; s.vertexShader = 'uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n#ifdef USE_INSTANCING\n vec3 ip = instanceMatrix[3].xyz;\n#else\n vec3 ip = vec3(0.);\n#endif\n float sw = sin(uT * 1.3 + ip.x + position.x * 1.7 + position.z) + 0.5 * sin(uT * 2.9 + ip.z + position.y * 2.);\n transformed.xz += sw * ${k.toFixed(3)} * vec2(1., .6);`); };
-    f.key = `sway${k}`; mat.userData.sway = f;
+    const g = f; const h = (x) => { g(x); x.fragmentShader = x.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directSpecular *= 0.12; reflectedLight.indirectSpecular *= 0.12;'); }; h.key = `sway${k}`; mat.userData.sway = h;
   }
 
   furniture() {
+    const still = new Map(), inv = new THREE.Matrix4();
     this.map.fx.forEach((f) => {
       if (!BUILD[f.type]) return;
       const g = BUILD[f.type](f, this.M); g.position.set(f.x, f.y, f.z); g.rotation.y = f.yaw;
       g.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
+      if (!(f.spot >= 0) && !g.userData.tick) { // nothing moves: fold into one mesh per material
+        g.updateMatrixWorld(true);
+        g.traverse((o) => { if (!o.isMesh) return; let q = o.geometry.clone().applyMatrix4(inv.copy(o.matrixWorld)); if (!q.index) q.setIndex([...Array(q.attributes.position.count).keys()]); if (!still.has(o.material)) still.set(o.material, []); still.get(o.material).push(q); });
+        return;
+      }
       if (g.userData.tick) this.anim.push(g.userData.tick); g.userData.open = 0; g.userData.target = 0; this.scene.add(g);
       if (f.spot >= 0) this.spotFx.set(f.spot, g);
     });
+    for (const [m, list] of still) { const o = new THREE.Mesh(mergeGeometries(list), m); o.castShadow = o.receiveShadow = true; this.scene.add(o); }
   }
 
   lights() {

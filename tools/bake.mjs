@@ -39,7 +39,7 @@ if (isMainThread) {
     const workers = Array.from({ length: nw }, () => new Worker(new URL(import.meta.url), { workerData: { id, vol, albedo } }));
     const pass = (p) => new Promise((res) => { done = 0; const jobs = Array.from({ length: nz }, (_, i) => i);
       for (const w of workers) { w.removeAllListeners('message'); const next = () => (jobs.length ? w.postMessage({ p, k: jobs.pop() }) : 0); w.on('message', () => { if (++done === nz) res(); else next(); }); next(); } });
-    for (let p = 0; p < 3; p++) { await pass(p); dilate(vol, p % 2 ? vol.a : vol.b); }
+    for (let p = 0; p < 3; p++) { await pass(p); if (p === 2) smooth(m, vol, vol.b); dilate(vol, p % 2 ? vol.a : vol.b); }
     workers.forEach((w) => w.terminate());
     const out = vol.b, H = THREE.DataUtils.toHalfFloat;
     const A = new Uint16Array(n * 4), B = new Uint16Array(n * 4);
@@ -52,7 +52,7 @@ if (isMainThread) {
   const { id, vol, albedo } = workerData, m = getMap(id);
   const lvl = new Level({ ...m, solids: m.solids.filter((s) => !(s.see && !s.prop) && s.mat !== 'glass') });
   const { nx, ny, nz, x0, y0, z0, cell, cy, cz: cellz, valid } = vol;
-  const lamps = m.lamps.map((l) => ({ ...l, c: new THREE.Color(l.color).toArray().map((v) => v * l.power) }));
+  const lamps = m.lamps.map((l) => { const c = new THREE.Color(l.color).toArray().map((v) => v * l.power); return { ...l, c, L: lum(...c) }; });
   const sun = m.sun && { d: new THREE.Vector3(...m.sun.dir).normalize(), c: new THREE.Color(m.sun.color).toArray().map((v) => v * m.sun.power) };
   const sky = m.skyLight, ground = m.groundLight ?? [0.04, 0.045, 0.04];
   let seed = 1; const R = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) | 0) >>> 0) / 4294967296;
@@ -65,11 +65,11 @@ if (isMainThread) {
     const s = Math.max(0, 1 + (dx * nx_ + dy * ny_ + dz * nz_) / Math.max(1e-5, lum(r, g, b))); out[0] += r * s; out[1] += g * s; out[2] += b * s;
   };
   // Direct light at a point; calls back with (rgb irradiance facing the light, direction).
-  const direct = (x, y, z, jitter, cb) => {
+  const direct = (x, y, z, jitter, cb, N, floor = 0.006) => {
     for (const l of lamps) {
       const jx = l.x + (R() - 0.5) * jitter, jy = l.y + (R() - 0.5) * jitter * 0.5, jz = l.z + (R() - 0.5) * jitter;
       let dx = jx - x, dy = jy - y, dz = jz - z; const d = Math.hypot(dx, dy, dz); const e = 1 / Math.max(0.16, d * d);
-      if (lum(...l.c) * e < 0.006) continue; dx /= d; dy /= d; dz /= d;
+      if (l.L * e < floor) continue; dx /= d; dy /= d; dz /= d; if (N && dx * N[0] + dy * N[1] + dz * N[2] <= 0) continue;
       if (lvl.ray(x, y, z, dx, dy, dz, d - 0.12) < d - 0.13) continue;
       cb(l.c[0] * e, l.c[1] * e, l.c[2] * e, dx, dy, dz);
     }
@@ -93,7 +93,7 @@ if (isMainThread) {
           if (!hit.box) { const s = dy > -0.02 ? sky : ground, h = dy > 0 ? 0.75 + 0.5 * dy : 1; cr = s[0] * h; cg = s[1] * h; cb = s[2] * h; } else {
             const hx = x + dx * (t - 0.01), hy = y + dy * (t - 0.01), hz = z + dz * (t - 0.01), al = albedo[hit.box.mat] ?? [0.3, 0.24, 0.18], N = [hit.nx, hit.ny, hit.nz];
             acc[0] = acc[1] = acc[2] = 0;
-            direct(hx, hy, hz, 0.35, (lr, lg, lb, lx, ly, lz) => { const c = Math.max(0, lx * N[0] + ly * N[1] + lz * N[2]); acc[0] += lr * c; acc[1] += lg * c; acc[2] += lb * c; });
+            direct(hx, hy, hz, 0.35, (lr, lg, lb, lx, ly, lz) => { const c = Math.max(0, lx * N[0] + ly * N[1] + lz * N[2]); acc[0] += lr * c; acc[1] += lg * c; acc[2] += lb * c; }, N, 0.03);
             if (sun) { const c = sun.d.x * N[0] + sun.d.y * N[1] + sun.d.z * N[2]; if (c > 0 && lvl.ray(hx, hy, hz, sun.d.x, sun.d.y, sun.d.z, 50) >= 50) { acc[0] += sun.c[0] * c; acc[1] += sun.c[1] * c; acc[2] += sun.c[2] * c; } }
             if (p) sampleIndirect(src, hx, hy, hz, N);
             cr = acc[0] * al[0] / Math.PI; cg = acc[1] * al[1] / Math.PI; cb = acc[2] * al[2] / Math.PI;
@@ -107,6 +107,23 @@ if (isMainThread) {
   });
   // The volume already includes direct lamp light at probes; bounce only the part that is not direct by damping it.
   function sampleIndirect(src, x, y, z, N) { const t = [0, 0, 0]; sample(src, x, y, z, ...N, t); acc[0] = Math.max(acc[0], t[0]); acc[1] = Math.max(acc[1], t[1]); acc[2] = Math.max(acc[2], t[2]); }
+}
+
+function smooth(m, { nx, ny, nz, x0, y0, z0, cell, cy, cz, valid }, a) { // average out ray noise, never across a wall
+  const lvl = new Level({ ...m, solids: m.solids.filter((s) => s.y1 - s.y0 > 0.5) }), n = nx * ny * nz, S = [1, nx, nx * ny], open = new Uint8Array(n * 3);
+  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const o = i + nx * (j + ny * k); if (!valid[o]) continue;
+    [[i < nx - 1, cell], [j < ny - 1, cy], [k < nz - 1, cz]].forEach(([in_, d], e) => { if (in_ && valid[o + S[e]] && lvl.ray(x0 + i * cell, y0 + j * cy, z0 + k * cz, +(e === 0), +(e === 1), +(e === 2), d) >= d - 1e-3) open[o * 3 + e] = 1; });
+  }
+  let t = new Float32Array(a.length);
+  for (let it = 0; it < 3; it++) {
+    for (let o = 0; o < n; o++) for (let c = 0; c < 6; c++) {
+      let s = a[o * 6 + c] * 3, w = 3;
+      for (let e = 0; e < 3; e++) { if (open[o * 3 + e]) { s += a[(o + S[e]) * 6 + c]; w++; } const b = o - S[e]; if (b >= 0 && open[b * 3 + e]) { s += a[b * 6 + c]; w++; } }
+      t[o * 6 + c] = s / w;
+    }
+    a.set(t);
+  }
 }
 
 function dilate({ nx, ny, nz, valid }, a) { // fill probes buried in walls from their open neighbours

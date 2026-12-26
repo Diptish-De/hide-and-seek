@@ -37,7 +37,7 @@ Object.assign(BUILD, {
     g.userData.tick = (t) => seats.forEach((p, i) => { p.rotation.x = Math.sin(t * 1.9 + i * 1.7) * (i ? 0.05 : 0.22); }); return g;
   },
   pond(f, M) {
-    const g = new THREE.Group(), geo = new THREE.CircleGeometry(1, 64); geo.rotateX(-Math.PI / 2); const m = M('water'); m.metalness = 0.1; m.envMapIntensity = 2.2; const w = mesh(geo, m); w.scale.set(f.w / 2, 1, f.d / 2); w.position.y = 0.045; const bed = mesh(geo, new THREE.MeshStandardMaterial({ color: '#2a2f1f' })); bed.scale.set(f.w / 2 + 0.35, 1, f.d / 2 + 0.35); bed.position.y = 0.02; g.add(M.lit(bed), w); return g;
+    const g = new THREE.Group(), geo = new THREE.CircleGeometry(1, 64); geo.rotateX(-Math.PI / 2); const m = M('water'); m.metalness = 0.1; m.envMapIntensity = 0.3; const w = mesh(geo, m); w.scale.set(f.w / 2, 1, f.d / 2); w.position.y = 0.045; const bed = mesh(geo, new THREE.MeshStandardMaterial({ color: '#2a2f1f' })); bed.scale.set(f.w / 2 + 0.35, 1, f.d / 2 + 0.35); bed.position.y = 0.02; g.add(M.lit(bed), w); return g;
   },
 });
 function planar(g, m, flat) { const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + (flat ? 0 : p.getZ(i))) / m, (flat ? p.getZ(i) : p.getY(i) * 1.4) / m); }
@@ -46,15 +46,15 @@ function planar(g, m, flat) { const p = g.attributes.position, uv = g.attributes
 export async function hedges(world) {
   const list = world.map.fx.filter((f) => f.type === 'hedge'); if (!list.length) return;
   const src = (await loadProp('bush_a')).scene; let leaf; src.traverse((o) => { if (o.isMesh && /leaves/.test(o.material.name)) leaf = o.material; });
-  const R = rng(5), core = [], cards = [], dens = world.q.name === 'low' ? 5 : world.q.name === 'medium' ? 9 : 15;
+  const R = rng(5), core = [], cards = [], dens = world.q.name === 'low' ? 6 : world.q.name === 'medium' ? 12 : 24;
   for (const f of list) {
-    const b = new THREE.BoxGeometry(f.w - 0.12, f.h - 0.06, f.d - 0.12); b.translate(f.x, f.h / 2 - 0.03, f.z); core.push(b);
+    const b = new THREE.BoxGeometry(f.w - 0.12, f.h - 0.06, f.d - 0.12); b.translate(f.x, f.h / 2 - 0.03, f.z); const p = b.attributes.position, n = b.attributes.normal, uv = b.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (n.getX(i) ? p.getZ(i) : p.getX(i)) / 0.9, (n.getY(i) ? p.getZ(i) : p.getY(i)) / 0.9); core.push(b);
     const faces = [[f.w, f.h, (u, v) => [f.x + u, v, f.z + f.d / 2], [0, 0, 1]], [f.w, f.h, (u, v) => [f.x + u, v, f.z - f.d / 2], [0, 0, -1]], [f.d, f.h, (u, v) => [f.x + f.w / 2, v, f.z + u], [1, 0, 0]], [f.d, f.h, (u, v) => [f.x - f.w / 2, v, f.z + u], [-1, 0, 0]], [f.w, f.d, (u, v) => [f.x + u, f.h, f.z + v - f.d / 2], [0, 1, 0]]];
     for (const [W, H, at, n] of faces) for (let i = 0; i < W * H * dens; i++) { const [x, y, z] = at((R() - 0.5) * W, R() * H); if (x < 0 && n[0] < 0 || z < 0 && n[2] < 0 || x > world.map.bounds[2] && n[0] > 0 || z > world.map.bounds[3] && n[2] > 0) continue; cards.push([x, y, z, n]); }
   }
   const { mergeGeometries } = await import('three/addons/utils/BufferGeometryUtils.js');
   const c = mesh(mergeGeometries(core), world.material('hedge')); c.castShadow = c.receiveShadow = true; world.scene.add(c);
-  const m = leaf.clone(); m.userData = {}; m.alphaTest = 0.4; m.transparent = false; m.side = THREE.DoubleSide; m.color.set('#a9c284'); m.roughness = 0.95; m.normalMap = null; world.sway(m, 'hedge'); probeLit(m, m.userData.sway);
+  const m = leaf.clone(); m.userData = {}; m.alphaTest = 0.4; m.transparent = false; m.side = THREE.DoubleSide; m.color.set('#b9cc8c'); m.roughness = 0.95; m.normalMap = null; world.sway(m, 'hedge'); probeLit(m, m.userData.sway);
   const q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), z = new THREE.Vector3(0, 0, 1), o = new THREE.Object3D();
   // Tiled so distant hedges are culled.
   const tiles = new Map(); for (const k of cards) { const id = `${Math.floor(k[0] / 15)},${Math.floor(k[2] / 15)}`; tiles.has(id) ? tiles.get(id).push(k) : tiles.set(id, [k]); }
@@ -76,10 +76,10 @@ export function grass(world) {
   const tex = new THREE.DataTexture(mask, N, N, THREE.RedFormat); tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true;
   const pos = [], nor = [], col = [], idx = [], R = rng(3);
   for (let b = 0; b < 5; b++) { const a = R() * 6.283, w = 0.011 + R() * 0.008, h = 0.6 + R() * 0.4, lean = 0.12 + R() * 0.3, cx = (R() - 0.5) * 0.16, cz = (R() - 0.5) * 0.16, dx = Math.cos(a), dz = Math.sin(a), i0 = pos.length / 3;
-    for (const [s, y, l] of [[-1, 0, 0], [1, 0, 0], [-0.75, 0.55, 0.35], [0.75, 0.55, 0.35], [0, 1, 1]]) { pos.push(cx + dx * w * s - dz * lean * l * 0.35, y * h, cz + dz * w * s + dx * lean * l * 0.35); nor.push(0, 1, 0); const g = 0.45 + y * 0.75; col.push(g, g, g * 0.9); } idx.push(i0, i0 + 1, i0 + 2, i0 + 1, i0 + 3, i0 + 2, i0 + 2, i0 + 3, i0 + 4); }
+    for (const [s, y, l] of [[-1, 0, 0], [1, 0, 0], [-0.75, 0.55, 0.35], [0.75, 0.55, 0.35], [0, 1, 1]]) { pos.push(cx + dx * w * s - dz * lean * l * 0.35, y * h, cz + dz * w * s + dx * lean * l * 0.35); nor.push(0, 1, 0); const g = 0.72 + y * 0.5; col.push(g, g, g * 0.9); } idx.push(i0, i0 + 1, i0 + 2, i0 + 1, i0 + 3, i0 + 2, i0 + 2, i0 + 3, i0 + 4); }
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
   const off = new Float32Array(count * 4); for (let i = 0; i < count; i++) { off[i * 4] = R() * RAD * 2; off[i * 4 + 1] = R() * RAD * 2; off[i * 4 + 2] = R(); off[i * 4 + 3] = R(); } g.setAttribute('aOff', new THREE.InstancedBufferAttribute(off, 4)); g.instanceCount = count;
-  const mat = new THREE.MeshStandardMaterial({ color: '#8ba04c', roughness: 0.9, side: THREE.DoubleSide, vertexColors: true });
+  const mat = new THREE.MeshStandardMaterial({ color: '#a3b765', roughness: 0.9, side: THREE.DoubleSide, vertexColors: true });
   const uC = { value: new THREE.Vector3() }, extra = (s) => {
     Object.assign(s.uniforms, { uC, uMask: { value: tex }, uB: { value: new THREE.Vector4(x0, z0, 1 / (x1 - x0), 1 / (z1 - z0)) }, uT: world.uTime ??= { value: 0 } });
     s.vertexShader = 'attribute vec4 aOff; uniform vec3 uC; uniform sampler2D uMask; uniform vec4 uB; uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', `

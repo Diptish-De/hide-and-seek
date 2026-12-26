@@ -3,7 +3,7 @@ import { Kit, rng } from '../kit.js';
 export function depot() {
   const k = new Kit('depot', {
     name: 'Bay Fourteen', place: 'A freight depot, 1 am', blurb: 'Pools of light, long shadows. Seekers get a torch. You get a stack of crates and your nerve.',
-    sky: 'qwantani_night_puresky', skyPower: 0.8, sun: null, ambience: 'depot', flashlight: true, exposure: 1.05, gain: 1.9, dust: true,
+    sky: 'qwantani_night_puresky', skyPower: 0.1, sun: null, ambience: 'depot', flashlight: true, exposure: 1.05, gain: 1.3, dust: true,
     bounds: [0, 0, 38, 26], vol: [0.3, 0.3, 37.7, 25.7], top: 6.7, step: 'hard', skyLight: [0.05, 0.07, 0.13], groundLight: [0.02, 0.02, 0.03], probe: [0.62, 0.6], outside: 3,
   });
   const R = rng(31), H = 7;
@@ -65,7 +65,6 @@ export function depot() {
   k.spot('barrel', 36.6, 6, 270, { out: 0.9, eye: 0.8, peek: 0.25 }); k.block(36.6, 6, 0.9, 0.9, 1.15, 'contblue'); k.box(36.1, 1.15, 5.5, 37.1, 1.22, 6.5, 'contyellow');
   for (const [x, z, y] of [[23.9, 13.2, 0], [25.6, 12.9, 8], [15.8, 14, 80]]) k.prop('concrete_road_barrier', x, z, { yaw: y }); k.prop('portable_generator', 19, 16.6, { yaw: 40 }); k.prop('hand_truck', 11.8, 14.9, { yaw: 200, solid: false }); k.prop('industrial_storage_cart', 29.5, 17.4, { yaw: 70 }); k.prop('trashbag', 37.2, 24.6); k.prop('trashbag', 36.6, 25); k.prop('utility_box_01', 37.4, 11.4, { yaw: 270, s: 1.4 }); k.prop('power_box_01', 37.7, 19, { y: 1.2, yaw: 270, solid: false });
   for (const [x, z] of [[28, 24.8], [28.6, 24.8], [28.3, 24.8]]) k.prop('cement_bag', x, z, { y: x === 28.3 ? 0.18 : 0, solid: x !== 28.3, s: 1.2 }); k.prop('ladder_sectioned_01', 37.65, 16, { yaw: 270, solid: false, s: 1.4 }); k.prop('WetFloorSign_01', 28.6, 9, { solid: false, yaw: 15 });
-  k.prop('overhead_crane', 27.6, 13.2, { y: 2.05, s: 1, solid: false, yaw: 90 });
   // Dock doors
   for (const z of [5, 12.6, 20]) { k.box(37.82, 0, z - 1.8, 37.9, 3.6, z + 1.8, 'steel', { solid: false }); for (let y = 0.3; y < 3.6; y += 0.3) k.box(37.79, y, z - 1.8, 37.83, y + 0.02, z + 1.8, 'black', { solid: false }); for (const s of [-1.9, 1.8]) k.box(37.7, 0, z + s, 37.9, 3.7, z + s + 0.1, 'hazard', { solid: false }); }
   for (const [x0, z0, x1, z1] of [[12.9, 13, 13, 17.9], [24, 1.2, 24.1, 1.3], [12.9, 13, 27.6, 13.1], [19, 0.6, 19.1, 13]]) k.box(x0, 0, z0, x1, 0.004, z1, 'hazard', { solid: false });

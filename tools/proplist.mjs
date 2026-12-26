@@ -5,7 +5,7 @@ GothicBed_01 ClassicNightstand_01 GothicCabinet_01 GothicCommode_01 ClassicConso
 wooden_bookshelf_worn Shelf_01 electric_stove potted_plant_01 potted_plant_02 potted_plant_04 pachira_aquatica_01 vintage_grandfather_clock_01
 ornate_mirror_01 fancy_picture_frame_01 fancy_picture_frame_02 hanging_picture_frame_01 hanging_picture_frame_02 hanging_picture_frame_03 painted_wooden_cabinet painted_wooden_cabinet_02 modern_wooden_cabinet
 vintage_cabinet_01 desk_lamp_arm_01 Chandelier_02 modern_ceiling_lamp_01 ceiling_fan wicker_basket_01 Ottoman_01 chess_set
-chinese_screen_panels vintage_suitcase marble_bust_01 tea_set_01 vintage_microwave book_encyclopedia_set_01 wall_clock vintage_day_bed Rockingchair_01 drawer_cabinet
+chinese_screen_panels vintage_suitcase marble_bust_01 tea_set_01 vintage_microwave wall_clock vintage_day_bed Rockingchair_01 drawer_cabinet
 SchoolChair_01 SchoolDesk_01 standing_chalkboard_01 metal_office_desk GreenChair_01 steel_frame_shelves_01 steel_frame_shelves_02 steel_frame_shelves_03
 wooden_display_shelves_01 korean_fire_extinguisher_01 WetFloorSign_01 football metal_trash_can industrial_microscope bunsen_burner chemistry_set
 mounted_fluorescent_lights cardboard_box_01 fire_alarm worn_metal_rack plastic_monobloc_chair_01 metal_stool_01 bar_chair_round_01
@@ -13,12 +13,13 @@ shrub_01 shrub_02 shrub_03 shrub_04 fern_02 painted_wooden_bench wooden_picnic_t
 tree_stump_01 dead_tree_trunk street_lamp_01 garden_gnome planter_box_01 planter_box_02 watering_can_metal_01 covered_car concrete_cat_statue horse_statue_01 gothic_statue
 wooden_crate_01 wooden_crate_02 wooden_military_crate Barrel_01 Barrel_02 barrel_03 hand_truck tool_cart metal_tool_chest portable_generator concrete_road_barrier old_tyre
 hanging_industrial_lamp industrial_storage_cart cement_bag plastic_crate_01 plastic_crate_02 drill_press_01 propane_tank utility_box_01 trashbag wine_barrel_01 wooden_barrels_01
-industrial_wall_lamp modular_airduct_rectangular_01 overhead_crane ladder_sectioned_01 power_box_01
+industrial_wall_lamp modular_airduct_rectangular_01 ladder_sectioned_01 power_box_01
 cannon_01 dutch_ship_medium spinning_wheel_01 treasure_chest vintage_spacecraft_instrument lion_head bull_head kite_shield antique_ceramic_vase_01
 ceramic_vase_01 ceramic_vase_02 brass_vase_01 bronze_whale_statue bronze_shark_statue carved_wooden_elephant chinese_cabinet chinese_commode chinese_sofa chinese_chandelier vintage_telephone_wall_clock large_castle_door
 `.trim().split(/\s+/).map((id) => [id, {}]));
 const set = (ids, o) => ids.split(' ').forEach((id) => Object.assign(PROPS[id], o));
 set('Sofa_01 sofa_02 sofa_03 GothicBed_01 GothicCabinet_01 covered_car chinese_screen_panels vintage_cabinet_01 painted_wooden_cabinet horse_statue_01 gothic_statue', { tex: 1024, tris: 6000 });
+set('chemistry_set tea_set_01 industrial_microscope', { tris: 2500 });
 set('dutch_ship_medium', { tex: 1024, tris: 14000 });
 set('shrub_01 shrub_02 shrub_03 shrub_04 fern_02 potted_plant_01 potted_plant_02 potted_plant_04 pachira_aquatica_01', { tris: 5000 });
 set('football', { pick: /_inflated/ });

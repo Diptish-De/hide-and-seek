@@ -3,7 +3,7 @@ import { Kit, rng } from '../kit.js';
 export function school() {
   const k = new Kit('school', {
     name: 'After the Bell', place: 'An empty school, 3.40 pm', blurb: 'Lockers you can squeeze into, a gym that echoes, and one long corridor nobody wants to cross.',
-    sky: 'kloofendal_48d_partly_cloudy_puresky', skyPower: 1, sun: { dir: [0.42, 0.62, 0.72], color: '#fff0d8', power: 5.2 }, indoor: true, ambience: 'school', exposure: 0.92, gain: 1.15, dust: true,
+    sky: 'kloofendal_48d_partly_cloudy_puresky', skyPower: 1, sun: { dir: [0.42, 0.62, 0.72], color: '#fff0d8', power: 5.2 }, indoor: true, ambience: 'school', exposure: 1.0, gain: 1.9, dust: true,
     bounds: [0, -3, 30, 19.5], vol: [0.25, -2.75, 29.75, 19.25], top: 4.9, step: 'hard', skyLight: [1.5, 1.8, 2.3], groundLight: [0.5, 0.5, 0.42], outside: 1.6, probe: [0.5, 0.5],
   });
   const H = 3.1, GH = 5, R = rng(12);
@@ -51,7 +51,7 @@ export function school() {
   k.prop('steel_frame_shelves_03', 18.4, 19.0, { yaw: 180, s: 0.95 }); k.prop('utility_box_01', 10.45, 12.4, { yaw: 90 }); k.prop('drawer_cabinet', 19.65, 16.6, { yaw: 270 }); board(19.9, 14.6, 270, 2.6); k.prop('bin_rust', 10.5, 19, { s: 0.7 });
   // ---- library ----
   for (const [x, z] of [[23, 13.6], [23, 15.4], [26.2, 13.6], [26.2, 15.4]]) { // double-sided stacks
-    for (const [dz, yaw] of [[-0.16, 180], [0.16, 0]]) { for (const dx of [-0.52, 0.52]) k.prop('Shelf_01', x + dx, z + dz, { yaw, solid: false }); for (let s = 0; s < 5; s++) for (const dx of [-0.75, -0.28, 0.28, 0.75]) if (R() > 0.25) k.prop('book_encyclopedia_set_01', x + dx, z + dz, { yaw, y: 0.16 + s * 0.345, solid: false, s: 0.86 }); }
+    for (const [dz, yaw] of [[-0.16, 180], [0.16, 0]]) { for (const dx of [-0.52, 0.52]) k.prop('Shelf_01', x + dx, z + dz, { yaw, solid: false }); for (let s = 0; s < 5; s++) for (const dx of [-0.75, -0.28, 0.28, 0.75]) if (R() > 0.25) k.books(x + dx, z + dz, { yaw, y: 0.16 + s * 0.345 }); }
     k.block(x, z, 2.06, 0.56, 2.06, 'whitewood', { draw: false }); }
   k.prop('sofa_02', 28.9, 16.7, { yaw: 270 }); k.prop('GreenChair_01', 27.2, 18.6, { yaw: 160 }); k.prop('modern_coffee_table_01', 27.7, 17, { see: true }); k.prop('Ottoman_01', 21, 18.6); k.wardrobe(29.6, 12.6, 270, { w: 1.1, mat: 'oak' });
   k.prop('WoodenTable_01', 24.2, 17.7, { see: true }); k.prop('dining_chair_02', 23.7, 18.5, { yaw: 180, see: true, solid: false }); k.block(26, 17.3, 5, 2.6, 0.012, 'rugblue', { solid: false }); k.prop('pachira_tall', 20.7, 12.6, { solid: [0.3, 1.8, 0.3] }); k.prop('marble_bust_01', 24.6, 15.4, { y: 0, solid: true, s: 1.5 });

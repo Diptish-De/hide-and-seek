@@ -53,7 +53,7 @@ export function house() {
   k.prop('modern_wooden_cabinet', 2.4, 5.42); k.prop('Television_01', 2.4, 5.4, { y: 0.68, s: 1.25, solid: false });
   k.prop('sofa_03', 2.5, 8.6, { yaw: 180, h: 1.05 }); k.prop('CoffeeTable_01', 2.5, 7.1, { s: 0.85 }); k.prop('tea_set_01', 2.5, 7.1, { y: 0.445, solid: false, s: 0.9 });
   k.prop('modern_arm_chair_01', 0.75, 6.9, { yaw: 80 }); k.prop('mid_century_lounge_chair', 4.7, 7.4, { yaw: 285 });
-  k.prop('wooden_bookshelf_worn', 6.1, 6.9, { yaw: 270 }); k.prop('book_encyclopedia_set_01', 6.12, 6.9, { yaw: 270, y: 1.02, solid: false });
+  k.prop('wooden_bookshelf_worn', 6.1, 6.9, { yaw: 270 }); k.books(6.12, 6.9, { yaw: 270, y: 1.02, w: 0.9 });
   k.prop('vintage_grandfather_clock_01', 0.42, 5.4); k.prop('chinese_screen_panels', 5.4, 10.25, { yaw: 205, s: 1.12 });
   k.prop('pachira_tall', 0.55, 10.4, { solid: [0.35, 1.8, 0.35] }); k.block(0.55, 10.4, 0.42, 0.42, 0.2, 'black');
   k.prop('fancy_picture_frame_01', 6.4, 8.3, { yaw: 270, y: 1.35, s: 1.5, solid: false }); k.prop('painted_wooden_bench', 0.4, 8.2, { yaw: 90, s: 0.9 });
@@ -91,7 +91,7 @@ export function house() {
   // ---- study ----
   k.prop('metal_office_desk', 12.6, 2.3, { yaw: 180 }); k.spot('desk', 12.6, 2.3, 0, { out: 1.05, eye: 0.5, peek: 0.42 }); k.prop('GreenChair_01', 12.3, 3.55, { yaw: 180, solid: false });
   k.prop('desk_lamp_arm_01', 13.35, 2.3, { y: 0.79, yaw: 230, solid: false, s: 0.8 });
-  for (const x of [9.65, 10.7]) k.prop('Shelf_01', x, 0.3, { solid: [1, 2.08, 0.3] }); k.prop('book_encyclopedia_set_01', 9.65, 0.3, { y: 1.2, solid: false }); k.prop('book_encyclopedia_set_01', 10.7, 0.3, { y: 0.88, solid: false });
+  for (const x of [9.65, 10.7]) k.prop('Shelf_01', x, 0.3, { solid: [1, 2.08, 0.3] }); k.books(9.65, 0.3, { y: 1.2 }); k.books(10.7, 0.3, { y: 0.88, solid: false });
   k.prop('sofa_02', 14.45, 3.2, { yaw: 270 }); k.prop('pachira_mid', 14.5, 0.55, { solid: false }); k.block(12.4, 3, 3, 2, 0.012, 'rug', { solid: false });
   k.prop('ladder_sectioned_01', 11.4, 0.28, { solid: false });
 

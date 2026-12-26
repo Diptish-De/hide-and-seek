@@ -27,9 +27,16 @@ await Promise.all(SKY.map(async (id) => {
   fs.writeFileSync(`public/sky/${id}.hdr`, Buffer.from(await (await get(f.hdri['1k'].hdr.url)).arrayBuffer()));
 }));
 // Neutral, evenly bright versions of surfaces that maps tint to any colour.
-const NEUTRAL = { white_plaster_02: 205, painted_plaster_wall: 200, quatrefoil_jacquard_fabric: 215, corrugated_iron_02: 190, box_profile_metal_sheet: 190 };
+const NEUTRAL = { white_plaster_02: 205, painted_plaster_wall: 200, quatrefoil_jacquard_fabric: 215, corrugated_iron_02: 190, box_profile_metal_sheet: 190, interior_tiles: 225, terrazzo_tiles: 185 };
 await Promise.all(Object.entries(NEUTRAL).map(async ([id, target]) => {
-  const src = sharp(`public/tex/${id}_c.webp`).removeAlpha().greyscale(), { channels: [c] } = await src.clone().stats(), k = Math.min(1.35, 30 / Math.max(6, c.stdev));
+  const src = sharp(`public/tex/${id}_c.webp`).removeAlpha().greyscale(), { channels: [c] } = await src.clone().stats(), k = Math.min(1.35, 20 / Math.max(6, c.stdev));
   await src.linear(k, target - c.mean * k).webp({ quality: 78 }).toFile(`public/tex/${id}-n_c.webp`);
   for (const m of ['n', 'r']) if (fs.existsSync(`public/tex/${id}_${m}.webp`)) fs.copyFileSync(`public/tex/${id}_${m}.webp`, `public/tex/${id}-n_${m}.webp`);
 }));
+// Plaster reads as dirt when big soft stains repeat, so keep the grain and drop the stains (wraps at the edges, so it still tiles).
+for (const [id, target] of [['white_plaster_02', 214], ['painted_plaster_wall', 206]]) {
+  const { data, info } = await sharp(`public/tex/${id}_c.webp`).removeAlpha().greyscale().raw().toBuffer({ resolveWithObject: true }), W = info.width, P = 128;
+  const low = await sharp(await sharp(data, { raw: { width: W, height: W, channels: 1 } }).extend({ top: P, bottom: P, left: P, right: P, extendWith: 'repeat' }).png().toBuffer()).blur(26).extract({ left: P, top: P, width: W, height: W }).greyscale().raw().toBuffer();
+  const out = Buffer.alloc(W * W); for (let i = 0; i < out.length; i++) out[i] = Math.max(0, Math.min(255, target + (data[i] - low[i]) * 0.9 + (low[i] - 128) * 0.03));
+  await sharp(out, { raw: { width: W, height: W, channels: 1 } }).webp({ quality: 78 }).toFile(`public/tex/${id}-n_c.webp`);
+}

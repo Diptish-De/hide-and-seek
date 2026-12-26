@@ -3,8 +3,8 @@ import { Kit, rng } from '../kit.js';
 export function park() {
   const k = new Kit('park', {
     name: 'Last Light', place: 'A town park at golden hour', blurb: 'Hedges, a maze, a playground, a very suspicious car. The sun is low and shadows give you away.',
-    sky: 'qwantani_sunset_puresky', skyPower: 1, sun: { dir: [-0.78, 0.4, 0.42], color: '#ffcf94', power: 5.4 }, ambience: 'park', exposure: 0.95, gain: 1.1, outdoor: true, tile: 16,
-    bounds: [0, 0, 56, 46], vol: [-3, -3, 59, 49], top: 4.6, step: 'grass', skyLight: [0.62, 0.72, 1.0], groundLight: [0.35, 0.33, 0.2], outside: 2.6, edge: 6, probe: [1.15, 0.75], fog: { color: '#e9c39a', density: 0.0065 }, grass: true,
+    sky: 'qwantani_sunset_puresky', skyPower: 1, sun: { dir: [-0.7, 0.62, 0.42], color: '#ffc27a', power: 8 }, ambience: 'park', exposure: 0.95, gain: 1.1, outdoor: true, tile: 16,
+    bounds: [0, 0, 56, 46], vol: [-3, -3, 59, 49], top: 4.6, step: 'grass', skyLight: [0.62, 0.62, 0.68], groundLight: [0.35, 0.33, 0.2], outside: 2.6, edge: 6, probe: [1.15, 0.75], fog: { color: '#e9c39a', density: 0.0065 }, grass: true,
   });
   const R = rng(77);
   k.floor(-30, -30, 86, 76, 0, 'grass', 0.4, { uv: 1 });
@@ -51,7 +51,7 @@ export function park() {
   // ---- trees ----
   const tree = (id, x, z, s = 1) => { k.prop(id, x, z, { s, yaw: R() * 360, solid: false }); k.solids.push({ x, z, y0: 0, y1: 5, hx: 0.3 * s, hz: 0.3 * s, yaw: 0.7, mat: 'walnut' }); };
   for (const [id, x, z, s] of [['oak_b', 20.6, 8.6, 1], ['oak_a', 33, 16, 0.95], ['ash_a', 38.6, 22, 0.9], ['oak_a', 48.4, 24.8, 1.05], ['pine_a', 53, 33.6, 1.1], ['pine_b', 50, 30.4, 1.2], ['pine_a', 53.6, 37, 1], ['oak_b', 24, 32.4, 0.9], ['ash_a', 14, 34, 0.85], ['pine_b', 21.6, 44, 1.1], ['aspen_a', 35.6, 44, 1], ['aspen_a', 38, 43, 0.9], ['aspen_a', 31.6, 33.4, 0.95], ['oak_a', 6, 24 + 4.6, 0.8], ['pine_a', 25, 16, 0.9], ['ash_a', 41.6, 27 - 1.4, 0.7], ['aspen_a', 35, 5, 0.95], ['pine_b', 54, 12, 1]]) tree(id, x, z, s);
-  for (let i = 0; i < 34; i++) { const a = (i / 34) * 6.283 + R() * 0.12, r = 1 + R() * 0.18; k.prop(['oak_a', 'pine_a', 'oak_b', 'ash_a'][i % 4], 28 + Math.cos(a) * 38 * r, 23 + Math.sin(a) * 32 * r, { s: 0.95 + R() * 0.35, yaw: R() * 360, solid: false }); }
+  for (let i = 0; i < 34; i++) { const a = (i / 34) * 6.283 + R() * 0.12, r = 1 + R() * 0.18; k.prop(['oak_a', 'pine_a', 'oak_b', 'ash_a'][i % 4], 28 + Math.cos(a) * 38 * r, 23 + Math.sin(a) * 32 * r, { s: 0.95 + R() * 0.35, yaw: R() * 360, solid: false, far: true }); }
   // lamps & benches along the paths
   for (const [x, z] of [[25.9, 10], [30.1, 34], [14, 20.9], [42, 25.1], [25.9, 40]]) { k.prop('street_lamp_01', x, z, { solid: [0.2, 3.8, 0.2] }); k.lamp(x, 3.45, z, '#ffd08a', 5, { glow: 0.11 }); }
   for (const [x, z, y] of [[25.8, 14, 90], [30.2, 38, 270], [18, 20.9, 0], [46, 20.9, 0], [8, 25, 180]]) k.prop('painted_wooden_bench', x, z, { yaw: y, s: 1.15 });

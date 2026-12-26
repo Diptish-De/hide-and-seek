@@ -10,6 +10,11 @@ function uvBox(g, w, h, d, m) {
 const lathe = (pts, m, seg = 40) => new THREE.Mesh(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg), m);
 
 export const BUILD = {
+  books(f, M) {
+    const g = new THREE.Group(); let s = f.seed * 97 + 13, x = -f.w / 2; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    while (x < f.w / 2 - 0.03) { const w = 0.018 + R() * 0.028, h = 0.19 + R() * 0.08, d = 0.13 + R() * 0.04; if (R() < 0.06) { x += 0.05; continue; } const b = box(w - 0.002, h, d, M(`book${(R() * 6) | 0}`), x + w / 2, h / 2, 0.01); if (R() < 0.08) b.rotation.z = 0.12; g.add(b); x += w; }
+    return g;
+  },
   rail(f, M) {
     const g = new THREE.Group(), d = new THREE.Vector3(...f.to), L = d.length(), c = new THREE.Mesh(new THREE.CylinderGeometry(f.r, f.r, L, 12), M(f.mat)); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()); c.position.copy(d).multiplyScalar(0.5); g.add(c); return g;
   },
