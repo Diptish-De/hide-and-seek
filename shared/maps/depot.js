@@ -55,7 +55,7 @@ export function depot() {
   k.prop('metal_office_desk', 16.4, 22.4, { y: 3.1, yaw: 180 }); k.spot('desk', 16.4, 22.4, 0, { y: 3.1, out: 1.0, eye: 0.5, peek: 0.4 }); k.prop('modern_arm_chair_01', 16.3, 23.8, { y: 3.1, yaw: 180, solid: false }); k.wardrobe(13.45, 23.4, 90, { y: 3.1, w: 1.1, mat: 'lockerblue' }); k.prop('drawer_cabinet', 18.6, 25.5, { y: 3.1, yaw: 180 }); k.prop('wall_clock', 16.5, 25.75, { y: 4.9, yaw: 180, s: 1.3, solid: false }); k.prop('desk_lamp_arm_01', 17.1, 22.4, { y: 3.89, yaw: 200, solid: false, s: 0.8 });
   // Under the mezzanine: workshop.
   k.prop('metal_tool_chest', 14, 25.3, { yaw: 180, s: 1.3 }); k.prop('tool_cart', 15.6, 24.9, { yaw: 180 }); k.prop('WoodenTable_01', 18.4, 25.2, { s: 1.3, yaw: 180, see: true }); k.prop('drill_press_01', 18, 25.2, { y: 0.71, yaw: 180, solid: false }); k.wardrobe(21.3, 25.4, 180, { w: 1.2, mat: 'locker' });
-  k.prop('covered_car', 16.6, 21.2, { yaw: 78 }); k.spot('car', 16.6, 21.2, 0, { out: 1.45, eye: 0.7, peek: 0.75, r: 2 }); k.prop('old_tyre', 14.2, 19.4, { solid: false, yaw: 20 }); k.prop('propane_tank', 20.6, 24.9);
+  k.prop('covered_car', 16.6, 21.2, { yaw: 78 }); k.spot('car', 16.6, 21.2, 0, { out: 1.45, eye: 0.7, peek: 1.12, r: 2 }); k.prop('old_tyre', 14.2, 19.4, { solid: false, yaw: 20 }); k.prop('propane_tank', 20.6, 24.9);
   // Loose freight.
   const crates = (x, z, n, yaw = 0) => { for (let i = 0; i < n; i++) k.prop('wooden_military_crate', x + (R() - 0.5) * 0.1, z, { y: i * 0.51, yaw: yaw + R() * 8 - 4, s: 1.1 }); };
   crates(13.6, 14.6, 3); crates(13.7, 15.4, 2, 5); crates(26.5, 14.2, 3, 90); crates(35.6, 13.4, 2, 90); crates(35.7, 14.9, 3, 85); crates(7.2, 15.4, 2, 20);

@@ -39,7 +39,7 @@ export function school() {
   // ---- classroom A ----
   const board = (x, z, yaw, w = 3.4) => { const a = yaw === 90; if (a) { k.box(x, 0.95, z - w / 2, x + 0.03, 2.15, z + w / 2, 'chalkboard', { solid: false }); k.box(x, 0.9, z - w / 2 - 0.05, x + 0.09, 0.95, z + w / 2 + 0.05, 'oak', { solid: false }); k.box(x, 2.15, z - w / 2 - 0.05, x + 0.05, 2.2, z + w / 2 + 0.05, 'oak', { solid: false }); } else { k.box(x - 0.03, 0.95, z - w / 2, x, 2.15, z + w / 2, 'chalkboard', { solid: false }); k.box(x - 0.09, 0.9, z - w / 2 - 0.05, x, 0.95, z + w / 2 + 0.05, 'oak', { solid: false }); } };
   board(0.09, 15.6, 90, 4);
-  k.prop('metal_office_desk', 2, 17.6, { yaw: 90 }); k.spot('desk', 2, 17.6, 270, { out: 0.95, eye: 0.5, peek: 0.38 });
+  k.prop('metal_office_desk', 2, 17.6, { yaw: 90 }); k.spot('desk', 2, 17.6, 270, { out: 0.95, eye: 0.5, peek: 0.54 });
   for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { if ((i === 3 && j === 3) || (i === 1 && j === 0)) continue; const x = 3.9 + i * 1.45, z = 13.2 + j * 1.45, a = (R() - 0.5) * 14; k.prop('SchoolDesk_01', x, z, { yaw: 270 + a, see: true }); k.prop('SchoolChair_01', x + 0.62, z + 0.05, { yaw: 270 + a, solid: false }); }
   k.prop('wooden_display_shelves_01', 9.72, 13.6, { yaw: 180, s: 1.05 }); k.wardrobe(9.6, 15.3, 270, { w: 1.2, mat: 'oak' }); k.prop('standing_chalkboard_01', 1, 12.5, { yaw: 50 }); k.prop('pachira_mid', 9.4, 19, { solid: false });
   // ---- science lab ----

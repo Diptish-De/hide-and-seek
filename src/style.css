@@ -84,7 +84,7 @@ kbd { font: inherit; font-weight: 700; display: inline-block; min-width: 1.7em; 
 #saywheel { right: var(--r); top: calc(var(--t) + 44px); display: grid; gap: 5px; justify-items: end; z-index: 3; } #saywheel button { background: var(--chalk); color: var(--ink); font-weight: 650; padding: 8px 13px; border-radius: 12px 4px 12px 12px; text-shadow: none; } #saywheel small { opacity: .55; margin-right: 6px; }
 
 /* What you see through the gap you are hiding behind */
-#peek { inset: 0; opacity: 0; transition: opacity .3s; } #peek.on { opacity: 1; }
+#peek { inset: -24px; opacity: 0; transition: opacity .3s; } #peek.on { opacity: 1; }
 #peek[data-k=wardrobe], #peek[data-k=cupboard], #peek[data-k=container] { background: linear-gradient(90deg, #070605 0 36%, transparent 37.500% 62.500%, #070605 64%), radial-gradient(ellipse at center, transparent 30%, rgb(5 4 3 / .85) 78%); }
 #peek[data-k=locker] { background: repeating-linear-gradient(0deg, #08090a 0 2.100vh, transparent 2.800vh 9.300vh, #08090a 10vh), linear-gradient(90deg, #08090a 16%, transparent 19% 81%, #08090a 84%); }
 #peek[data-k=curtain], #peek[data-k=shower] { background: linear-gradient(96deg, #1c0a09 0 30%, #2c100d 34%, #0f0505 40%, transparent 43% 60%, #0f0505 62%, #2c100d 68%, #1c0a09 74%); filter: blur(5px); } #peek[data-k=shower] { background: linear-gradient(94deg, #b9c2c3 0 28%, #8f9a9c 34%, transparent 41% 62%, #8f9a9c 65%, #b9c2c3 74%); opacity: 0; } #peek.on[data-k=shower] { opacity: .96; }

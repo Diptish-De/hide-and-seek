@@ -96,7 +96,7 @@ export function house() {
   k.prop('ladder_sectioned_01', 11.4, 0.28, { solid: false });
 
   // ---- master bedroom ----
-  k.prop('GothicBed_01', 2.4, 6.2, { y: F, s: 1.12, h: 0.75 }); k.spot('bed', 2.4, 6.3, 90, { y: F, out: 1.25, eye: 0.28, peek: 0.7, r: 1.5 });
+  k.prop('GothicBed_01', 2.4, 6.2, { y: F, s: 1.12, h: 0.75 }); k.spot('bed', 2.4, 6.3, 90, { y: F, out: 1.25, eye: 0.3, peek: 0.92, r: 1.5 });
   k.prop('ClassicNightstand_01', 1.05, 5.4, { y: F, s: 0.9 }); k.prop('ClassicNightstand_01', 3.75, 5.4, { y: F, s: 0.9 });
   k.prop('GothicCabinet_01', 5.75, 7.4, { y: F, yaw: 270, s: 0.92 }); k.spot('wardrobe', 5.75, 7.4, 270, { y: F, out: 0.95, eye: 1.4, peek: 0.45 });
   k.prop('GothicCommode_01', 0.42, 9.9, { y: F, yaw: 90 }); k.prop('marble_bust_01', 0.42, 9.9, { y: F + 1.21, yaw: 90, solid: false }); k.prop('Rockingchair_01', 4.9, 10.1, { y: F, yaw: 215 });

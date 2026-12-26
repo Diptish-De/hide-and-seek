@@ -151,7 +151,7 @@ export class Game {
 
   control(dt) {
     const [lx, ly] = this.input.look(); this.yaw -= lx; this.pitch = clamp(this.pitch - ly, -1.35, 1.3); const p = this.p, free = (this.role === 'hide' && (this.phase === PHASE.HIDE || this.phase === PHASE.SEEK)) || (this.role === 'seek' && this.phase === PHASE.SEEK);
-    if (this.spot != null) { const s = this.level.spots[this.spot]; this.yaw = s.yaw + clamp(angle(s.yaw, this.yaw), -0.95, 0.95); this.pitch = clamp(this.pitch, -0.55, 0.5); const m = this.input.move(); if (m.y > 0.6 && this.time - (this.inAt ?? 0) > 1.2) { /* stay put: leaving is a decision, not a nudge */ } return; }
+    if (this.spot != null) { const s = this.level.spots[this.spot]; this.yaw = s.yaw + clamp(angle(s.yaw, this.yaw), -1.15, 1.15); this.pitch = clamp(this.pitch, -0.55, 0.5); const m = this.input.move(); if (m.y > 0.6 && this.time - (this.inAt ?? 0) > 1.2) { /* stay put: leaving is a decision, not a nudge */ } return; }
     this.inAt = this.time; if (!free || !this.level) return;
     const m = this.input.move(), S = SPEED[this.role], st = STAMINA[this.role]; let crouch = this.crouched; if (m.run && crouch && this.level.free(p.x, p.y, p.z, STAND)) crouch = this.crouched = false; if (!crouch && !this.level.free(p.x, p.y, p.z, STAND - 0.05)) crouch = true;
     const moving = Math.hypot(m.x, m.y) > 0.05; let run = m.run && !crouch && moving && m.y > -0.2 && !this.winded; if (run) { this.run -= dt / st; if (this.run <= 0) { this.run = 0; this.winded = this.time + STAMINA.lock; run = false; } } else this.run = Math.min(1, this.run + dt * STAMINA.back); if (this.winded && this.time > this.winded) this.winded = 0;
