@@ -140,6 +140,8 @@ export class Level {
   }
 
   /** Walkable cells and links, flood-filled from the spawns. Built on first use because only the host needs it. */
+  /** How far a ghost may drift: everywhere people can walk, and a little beyond. */
+  get reach() { if (this._reach) return this._reach; const n = this.nav, r = (this._reach = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]); for (let i = 0; i < n.n; i++) [n.x[i], n.y[i], n.z[i]].forEach((v, a) => { r[a] = Math.min(r[a], v); r[a + 3] = Math.max(r[a + 3], v); }); [-1.5, 0, -1.5, 1.5, 2.2, 1.5].forEach((v, a) => { r[a] += v; }); return r; }
   get nav() { return this._nav ??= new Nav(this); }
 }
 

@@ -1,5 +1,5 @@
 // Every number that shapes a round lives here; client, server and bots all read it.
-export const PROTOCOL = 2;
+export const PROTOCOL = 3;
 export const MAX_PLAYERS = 10;
 export const PHASE = { LOBBY: 'lobby', LOAD: 'load', HIDE: 'hide', SEEK: 'seek', END: 'end' };
 /** A short public mark for a player's private key, so a room can recognise someone who comes back without telling others the key. */
@@ -15,7 +15,7 @@ export const SEARCH = { time: 0.95, range: 2.2, checked: 20 };
 export const LISTEN = { range: 17, wait: 1.7, cool: 18, jitter: 1.1 };
 export const PEBBLES = 3, WHISTLE_COOL = 7;
 export const SAFE_RANGE = 1.5;
-export const POINTS = { find: 100, first: 50, survive: 150, safe: 200, second: 1, whistle: 15, closecall: 25, fooled: 40 };
+export const POINTS = { find: 100, first: 50, survive: 150, safe: 200, second: 1, whistle: 15, closecall: 25, fooled: 40, boo: 10 };
 export const MODES = {
   classic: { name: 'Classic', line: 'Found means out. Make it home and you are safe.' },
   infection: { name: 'Spreading', line: 'Everyone found joins the seekers. Last one hidden wins.' },
@@ -27,7 +27,11 @@ const WHERE = { bed: 'under', table: 'under', desk: 'under', car: 'under', curta
 export const inSpot = (kind) => kind === 'disguise' ? 'in disguise' : `${WHERE[kind] ?? 'in'} the ${SPOT_NAME[kind] ?? kind}`;
 export const SPOT_NAME = { wardrobe: 'wardrobe', locker: 'locker', cupboard: 'cupboard', curtain: 'curtain', bed: 'bed', table: 'table', desk: 'desk', bush: 'bush', chest: 'chest', shower: 'shower', car: 'car cover', tube: 'tunnel', crate: 'crate', barrel: 'barrel', container: 'container' };
 export const CAST = ['otis', 'tracky', 'denim', 'argyle', 'blue', 'beanie', 'pinky', 'riot', 'ginger', 'rose', 'hivis', 'wellies'];
-export const F = { crouch: 1, run: 2, torch: 4, hold: 8, seek: 16, spot: 32, count: 64, air: 128, box: 256 };
+export const F = { crouch: 1, run: 2, torch: 4, hold: 8, seek: 16, spot: 32, count: 64, air: 128, box: 256, ghost: 512 };
+/** Found, or home safe: float about, rattle furniture, frighten seekers. A seeker who has just had a fright is left alone for `again` seconds. */
+export const GHOST = { speed: 5.5, cool: 9, reach: 3, stun: 1.4, again: 12, noise: 13 };
+/** A counting seeker may cheat, but everybody hears about it. */
+export const PEEK = { times: 2, for: 1.4, gap: 4, cost: 20 };
 /** What hiders can sneak about under on each map: model, size, name. Copies stand around as decoys. */
 export const DISGUISE = { house: ['cardboard_box_01', 2.2, 'box'], school: ['bin_rust', 1.15, 'bin'], park: ['shrub_a', 0.7, 'bush'], depot: ['barrel_03', 1.12, 'barrel'], museum: ['antique_ceramic_vase_01', 2.6, 'vase'] };
 export const DECOYS = 9, FOOLED = { near: 2.4, gone: 4.5 }; // a seeker who came this close to a disguise and walked off was fooled

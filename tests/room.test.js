@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeRoom } from './helpers.js';
-import { REVEAL, PHASE, TIME, F, cleanName, makeCode, BREATH, SEARCH, LISTEN } from '../shared/rules.js';
+import { REVEAL, PHASE, TIME, F, cleanName, makeCode, BREATH, SEARCH, LISTEN, GHOST, PEEK, POINTS } from '../shared/rules.js';
 
 const start = (cfg = {}, n = 2, seed = 1) => { // humans only, nobody else in the room
   const g = makeRoom({ cfg: { map: 'house', fill: 1, ...cfg } }, seed), ps = Array.from({ length: n }, (_, i) => g.room.join({ name: `P${i}`, av: 'otis', key: `k${i}` }));
@@ -97,4 +97,36 @@ test('hitting a disguise finds the hider; hitting a decoy only uses it up', () =
 });
 test('several seekers count side by side on open floor on every map', () => {
   for (const map of ['house', 'school', 'park', 'depot', 'museum']) { const g = start({ map, seekers: 3 }, 5), s = g.ps.filter((p) => p.role === 'seek'); assert.equal(s.length, 3); for (const p of s) assert.ok(g.room.level.free(p.x, p.y, p.z, 1.7), map); for (const a of s) for (const b of s) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 0.5, `${map}: seekers overlap`); }
+});
+
+const catchOne = (g, h = g.hider) => { const { room, seeker: s } = g; put(h, s.x + 0.3, s.y, s.z); room.found(s, h); };
+test('someone who is found becomes a ghost: seekers never see it, the others do', () => {
+  const g = start({}, 4), { room, seeker: s, hider: h } = g; toSeek(g); catchOne(g); assert.equal(h.role, 'out'); assert.equal(g.got(h.id, (m) => m.k === 'haunt').length, 1);
+  const x = h.haunt.x; for (let i = 0; i < 20; i++) { g.run(0.05); room.msg(h.id, { t: 'gh', p: [h.haunt.x + 0.25, h.haunt.y, h.haunt.z], yaw: 1 }); } assert.ok(h.haunt.x - x > 3);
+  g.out.clear(); g.run(0.5); const sees = (p) => g.got(p.id, (m) => m.t === 's').some((m) => m.p.some((r) => r[0] === h.id)); assert.equal(sees(s), false); assert.equal(sees(g.hiders[1]), true); assert.ok(g.got(g.hiders[1].id, (m) => m.t === 's').at(-1).p.find((r) => r[0] === h.id)[6] & F.ghost);
+});
+test('ghosts cannot jump across the map or leave it, and living players cannot haunt', () => {
+  const g = start({}, 4), { room, hider: h } = g; toSeek(g); room.msg(g.hiders[1].id, { t: 'boo' }); room.msg(g.hiders[1].id, { t: 'gh', p: [1, 1, 1] }); assert.equal(g.hiders[1].haunt, null); catchOne(g); g.run(0.1);
+  const { x, y, z } = h.haunt; for (const p of [[900, 0, 0], 'abc', [NaN, 1, 1], [1, 2], [1, 2, 3, 4], null, [{}, 1, 1]]) room.msg(h.id, { t: 'gh', p }); assert.ok(Math.hypot(h.haunt.x - x, h.haunt.y - y, h.haunt.z - z) < 2);
+  for (let i = 0; i < 900; i++) { g.run(0.05); room.msg(h.id, { t: 'gh', p: [900, 900, 900] }); if (room.phase !== PHASE.SEEK) break; } const B = room.level.reach; assert.ok(h.haunt.x <= B[3] && h.haunt.y <= B[4] && h.haunt.z <= B[5]);
+});
+test('a boo stops a seeker for a moment, once in a while', () => {
+  const g = start({}, 4), { room, seeker: s, hider: h, hiders } = g; toSeek(g); catchOne(g); Object.assign(h.haunt, { x: s.x + 0.6, y: s.y, z: s.z }); const before = h.score; room.msg(h.id, { t: 'boo' }); assert.equal(h.score - before, POINTS.boo); assert.equal(g.got(s.id, (m) => m.k === 'boo' && m.you).length, 1);
+  put(hiders[1], s.x + Math.sin(s.yaw), s.y, s.z + Math.cos(s.yaw)); room.msg(s.id, { t: 'tag' }); assert.equal(hiders[1].role, 'hide'); room.msg(h.id, { t: 'boo' }); assert.equal(h.boos, 1);
+  g.run(GHOST.stun + 0.1); room.msg(s.id, { t: 'tag' }); assert.equal(hiders[1].role, 'out'); Object.assign(hiders[1].haunt, { x: s.x + 0.6, y: s.y, z: s.z }); room.msg(hiders[1].id, { t: 'boo' }); assert.equal(hiders[1].boos, 0, 'not again so soon');
+});
+test('rattling furniture misleads seekers but never picks a place with somebody in it', () => {
+  const g = start({}, 4), { room, seeker: s, hider: h, hiders } = g; toSeek(g); catchOne(g); const a = room.level.spots.find((o) => Math.hypot(o.x - s.x, o.z - s.z) > 4 && Math.hypot(o.x - s.x, o.z - s.z) < 9 && Math.abs(o.y - s.y) < 1); put(s, a.ox, a.y, a.oz + 4.5); Object.assign(h.haunt, { x: a.x, y: a.y, z: a.z });
+  room.msg(h.id, { t: 'boo' }); assert.ok(g.got(s.id, (m) => m.k === 'noise' && m.n === 'door' && m.spot != null).length); assert.equal(g.got(s.id, (m) => m.k === 'boo').length, 0);
+  put(hiders[1], a.ox, a.y, a.oz); room.msg(hiders[1].id, { t: 'enter', id: a.id }); g.run(GHOST.cool + 0.1); g.out.clear(); room.msg(h.id, { t: 'boo' }); assert.equal(g.got(s.id, (m) => m.k === 'noise' && m.spot === a.id).length, 0);
+});
+test('found players in Spreading turn into seekers, not ghosts', () => { const g = start({ mode: 'infection' }, 4); toSeek(g); catchOne(g); assert.equal(g.hider.haunt, null); g.run(4); assert.equal(g.hider.role, 'seek'); });
+test('peeking shows who is in plain view, costs points, warns everyone and runs out', () => {
+  const g = start({}, 3), { room, seeker: s, hider: h } = g, b = room.level.base; put(h, b.x + Math.sin(b.yaw) * 1.5, b.y, b.z + Math.cos(b.yaw) * 1.5); g.run(1); const sees = () => g.got(s.id, (m) => m.t === 's').some((m) => m.p.some((r) => r[0] === h.id)); assert.equal(sees(), false);
+  room.msg(h.id, { t: 'peek' }); assert.equal(h.score, 0); room.msg(s.id, { t: 'peek' }); g.run(0.3); assert.equal(sees(), true); assert.equal(s.score, -PEEK.cost); assert.equal(g.got(h.id, (m) => m.k === 'peek').length, 1); room.msg(s.id, { t: 'peek' }); assert.equal(s.peeks, 1);
+  g.run(PEEK.for + 0.6); g.out.clear(); g.run(0.5); assert.equal(sees(), false); for (let i = 0; i < 4; i++) { g.run(PEEK.gap + PEEK.for); room.msg(s.id, { t: 'peek' }); } assert.equal(s.peeks, PEEK.times);
+});
+test('whole rounds with computer players that haunt and peek', () => {
+  let boos = 0, peeks = 0; for (let k = 0; k < 6; k++) { const g = makeRoom({ cfg: { map: ['house', 'school', 'park'][k % 3], fill: 9, time: 180, seekers: 2 } }, 40 + k), p = g.room.join({ name: 'A', key: 'k' }); g.room.msg(p.id, { t: 'start' }); g.room.msg(p.id, { t: 'ready' }); const boo = g.room.boo.bind(g.room), peek = g.room.peek.bind(g.room); g.room.boo = (q) => { boos++; boo(q); }; g.room.peek = (q) => { peeks++; peek(q); }; g.run(TIME.hide + 175); }
+  assert.ok(boos > 2, `boos ${boos}`); assert.ok(peeks > 1, `peeks ${peeks}`);
 });

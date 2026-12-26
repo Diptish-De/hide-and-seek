@@ -2,14 +2,14 @@
 import * as THREE from 'three';
 import { getMap } from '../shared/maps/index.js';
 import { Level, STAND, CROUCH, EYE, EYE_CROUCH } from '../shared/level.js';
-import { SPEED, STAMINA, F, PHASE, TAG, SAFE_RANGE, DISGUISE } from '../shared/rules.js';
+import { SPEED, STAMINA, F, PHASE, TAG, SAFE_RANGE, DISGUISE, GHOST } from '../shared/rules.js';
 import { World, QUALITY } from './world.js';
 import { Post, TONE } from './post.js';
 import { Avatar } from './avatar.js';
 import { probeLit } from './light.js';
 import { setAnisotropy, releaseProps } from './assets.js';
 import { sound } from './audio.js';
-import { Disguise, drawing, PARTY } from './comic.js';
+import { Disguise, Sheet, SHEETS, drawing, PARTY } from './comic.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, damp = THREE.MathUtils.damp;
 const angle = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -37,7 +37,7 @@ class Actor {
   }
   push(T, r) { const l = this.buf.at(-1); if (l && T - l.T > 0.6) this.buf.length = 0; this.buf.push({ T, x: r[1], y: r[2], z: r[3], yaw: r[4], pitch: r[5], f: r[6], spot: r[7] }); if (this.buf.length > 24) this.buf.shift(); this.seen = T; }
   update(dt, T) {
-    if (this.ghost) { this.ghost -= dt; if (this.ghost <= 0) { this.ghost = 0; this.root.visible = false; } else { this.root.visible = true; this.root.position.copy(this.pos); if (this.label) this.label.visible = !this.glad; if (this.box) { this.flags &= ~F.box; this.undress(); } if (this.avatar) { this.avatar.object.visible = true; this.avatar.mood = this.glad ? 'happy' : this.ghost > 1.1 ? 'shock' : 'sad'; this.avatar.update(dt, this.glad ? {} : { pose: 'sad' }); if (!this.ghost) this.avatar.mood = null; } return; } }
+    if (this.ghost) { this.ghost -= dt; if (this.sheet) { this.sheet.remove(); this.sheet = null; this.blob.visible = true; } if (this.ghost <= 0) { this.ghost = 0; this.root.visible = false; } else { this.root.visible = true; this.root.position.copy(this.pos); if (this.label) this.label.visible = !this.glad; if (this.box) { this.flags &= ~F.box; this.undress(); } if (this.avatar) { this.avatar.object.visible = true; this.avatar.mood = this.glad ? 'happy' : this.ghost > 1.1 ? 'shock' : 'sad'; this.avatar.update(dt, this.glad ? {} : { pose: 'sad' }); if (!this.ghost) this.avatar.mood = null; } return; } }
     const b = this.buf; if (!b.length) { this.root.visible = false; return; }
     while (b.length > 2 && b[1].T <= T) b.shift();
     const p = b[0], q = b[1] ?? p, k = q === p ? 0 : clamp((T - p.T) / (q.T - p.T), 0, 1), ox = this.pos.x, oz = this.pos.z;
@@ -46,12 +46,19 @@ class Actor {
     const v = dt > 0 ? Math.hypot(this.pos.x - ox, this.pos.z - oz) / dt : 0; this.speed = damp(this.speed, Math.min(v, 7), 12, dt); this.pose(dt, v > 0.3 ? Math.atan2(this.pos.x - ox, this.pos.z - oz) : null);
   }
   pose(dt, heading) {
+    if (this.flags & F.ghost) return this.drift(dt); if (this.sheet) { this.sheet.remove(); this.sheet = null; }
     let seen = true; if (this.avatar && this.info.id !== this.g.me) { const c = this.g.cam.position; seen = Math.hypot(c.x - this.pos.x, c.z - this.pos.z) > 0.46 || Math.abs(c.y - this.pos.y - 1.1) > 1; } if (this.avatar) this.avatar.object.visible = seen; // never show the inside of a head
     if (this.label) { this.label.visible = !(this.g.role === 'seek' && this.info.role === 'hide') && this.pos.distanceToSquared(this.g.cam.position) > 4; this.label.position.y = this.flags & F.box ? 1.5 : this.flags & F.crouch ? 1.35 : 1.8; }
     this.root.position.copy(this.pos); const count = this.flags & F.count, a = this.avatar;
     this.body ??= this.yaw; const face = heading == null ? this.yaw : Math.abs(angle(this.yaw, heading)) > 2 ? heading + Math.PI : heading; this.body += angle(this.body, count ? this.yaw : face) * Math.min(1, dt * 10);
     if (!a) return; a.object.rotation.y = this.body; a.headYaw = clamp(angle(this.body, this.yaw), -1.1, 1.1); a.headPitch = this.pitch; a.mood = count ? 'shut' : this.flags & F.hold ? 'puff' : this.fright > this.g.time ? 'shock' : this.info.role === 'seek' && this.speed > 2.6 ? 'happy' : null; a.update(dt, { speed: this.speed, crouch: !!(this.flags & F.crouch), pose: count ? 'count' : null }); this.dress(dt, seen);
     if (this.speed > 3.6 && !(this.flags & F.box)) { this.stride = (this.stride ?? 0) + this.speed * dt; if (this.stride > 1.15) { this.stride = 0; this.g.burst('puff', ['#fff3dc'], 1, this.pos.x, this.pos.y + 0.12, this.pos.z, { speed: 0.35, size: 0.26, life: 0.45, up: 0.3 }); } }
+  }
+  /** Found, and floating about under a sheet. */
+  drift(dt) {
+    if (!this.sheet) { this.sheet = new Sheet(SHEETS[this.info.id % SHEETS.length]); this.root.add(this.sheet.root); this.undress(); } const c = this.g.cam.position;
+    if (this.avatar) this.avatar.object.visible = false; this.blob.visible = false; this.root.position.copy(this.pos); this.body ??= this.yaw; this.body += angle(this.body, this.yaw) * Math.min(1, dt * 9); this.sheet.root.rotation.y = this.body; if (this.info.id === this.g.me) this.sheet.root.scale.setScalar(0.8); this.sheet.update(dt, this.speed);
+    this.sheet.root.visible = Math.hypot(c.x - this.pos.x, c.z - this.pos.z) > 0.55 || Math.abs(c.y - this.pos.y - 0.9) > 1; if (this.label) { this.label.visible = this.pos.distanceToSquared(c) > 4; this.label.position.y = 1.5; }
   }
   /** Put on or take off the box. */
   dress(dt, seen) {
@@ -62,7 +69,7 @@ class Actor {
     if (a) { a.object.visible = seen && this.box.up > 0.25; a.object.scale.set(0.8, 0.5, 0.8); } // only the feet show
   }
   undress() { this.box?.remove(); this.box = null; }
-  dispose() { this.dead = true; this.undress(); this.avatar?.dispose(); this.label?.material.map.dispose(); this.root.removeFromParent(); }
+  dispose() { this.dead = true; this.undress(); this.sheet?.remove(); this.avatar?.dispose(); this.label?.material.map.dispose(); this.root.removeFromParent(); }
 }
 
 export class Game {
@@ -109,10 +116,22 @@ export class Game {
   roster(players, me) {
     this.me = me; const ids = new Set(players.map((p) => p.id)); for (const [id, a] of this.actors) if (!ids.has(id)) { a.dispose(); this.actors.delete(id); }
     for (const p of players) { const a = this.actors.get(p.id); if (!a) { if (this.scene) this.actors.set(p.id, new Actor(this, { ...p })); continue; } const o = a.info; a.info = { ...p }; if (o.av !== p.av) a.load(); else if (o.role !== p.role || o.name !== p.name) a.tag(); if (o.role !== p.role) a.buf.length = 0; }
-    const m = players.find((p) => p.id === me); if (m && m.role !== this.role) { this.role = m.role; this.run = 1; this.crouched = this.boxed = false; this.spot = null; this.search = null; this.torch = m.role === 'seek'; this.watching = null; }
+    const m = players.find((p) => p.id === me); if (m && m.role !== this.role) { this.role = m.role; this.run = 1; this.crouched = this.boxed = false; this.spot = null; this.search = null; this.torch = m.role === 'seek'; this.watching = null; this.haunt = null; }
   }
-  clear() { for (const a of this.actors.values()) a.dispose(); this.actors.clear(); this.star = this.shot = null; this.role = null; this.spot = null; }
-  setPhase(ph) { if (ph === this.phase) return; this.phase = ph; this.reveal(null); for (const a of this.actors.values()) a.glad = false; this.baseOpen = false; this.offset = null; if (ph === PHASE.LOAD || ph === PHASE.HIDE) { for (const m of this.marks.values()) m.life = 0; this.watching = null; } }
+  /** Are you a ghost, and not looking over somebody's shoulder? */
+  get floating() { return !!this.haunt && !this.following && this.phase === PHASE.SEEK && (this.role === 'out' || this.role === 'safe'); }
+  get peeking() { return this.role === 'seek' && this.phase === PHASE.HIDE && (this.peekEnd ?? 0) > this.time; }
+  rise(m) { this.haunt = { x: m.x, y: m.y, z: m.z }; this.riseAt = this.time + 1.5; this.following = false; this.pitch = -0.1; this.sm = null; this.vx = this.vy = this.vz = 0; this.speed = 0; }
+  /** The way to face to see most of the place from where the counting happens. */
+  openYaw() { const L = this.level, n = L.nav, p = this.p, seen = []; for (let k = 0; k < n.n; k++) { const dx = n.x[k] - p.x, dz = n.z[k] - p.z, d = Math.hypot(dx, dz); if (d > 1 && d < 16 && Math.abs(n.y[k] - p.y) < 2 && L.sees(p.x, p.y + 1.5, p.z, n.x[k], n.y[k] + 1, n.z[k])) seen.push([dx / d, dz / d]); } let best = this.yaw, bs = -1; for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2, x = Math.sin(a), z = Math.cos(a); let c = 0; for (const [u, v] of seen) { const q = u * x + v * z; if (q > 0.75) c += q; } if (c > bs) { bs = c; best = a; } } return best; }
+  peek(secs) { this.peekEnd = this.time + secs; this.yaw = this.openYaw(); this.pitch = -0.05; }
+  /** A ghost, right in your face. */
+  scare(m) {
+    const s = new Sheet(SHEETS[m.id % SHEETS.length]), c = this.cam, a = this.yaw, d = Math.max(0.9, Math.min(1.45, this.level.ray(this.p.x, this.p.y + 1.2, this.p.z, Math.sin(a), 0, Math.cos(a), 1.8) - 0.3)); this.scene.add(s.root); s.boo(); let last = 0; this.stun = this.time + GHOST.stun; this.shake = 1.3;
+    this.bits.push({ s: s.root, t: 0, life: 1.25, done: () => s.remove(), fn: (t) => { const k = t / 1.25, e = Math.min(1, t * 7); s.root.position.set(this.p.x + Math.sin(this.yaw) * d, c.position.y - 0.62 - e * 0.5 + this.pitch * d + k * k * 0.9, this.p.z + Math.cos(this.yaw) * d); s.root.rotation.y = this.yaw + Math.PI; s.root.scale.setScalar(0.35 + e * 0.75); s.update(t - last); last = t; } });
+  }
+  clear() { this.haunt = null; for (const a of this.actors.values()) a.dispose(); this.actors.clear(); this.star = this.shot = null; this.role = null; this.spot = null; }
+  setPhase(ph) { if (ph === this.phase) return; this.phase = ph; this.reveal(null); for (const a of this.actors.values()) a.glad = false; this.baseOpen = false; this.offset = null; if (ph === PHASE.LOAD || ph === PHASE.HIDE) { for (const m of this.marks.values()) m.life = 0; this.watching = null; } if (ph !== PHASE.SEEK) this.haunt = null; this.peekEnd = 0; }
   you(m) { Object.assign(this.p, { x: m.x, y: m.y, z: m.z, vy: 0 }); this.yaw = m.yaw; this.pitch = 0; this.vx = this.vz = 0; this.spot = m.spot ?? null; this.sm = null; if (m.pebbles != null) this.pebbles = m.pebbles; }
   fix(m) { const d = Math.hypot(this.p.x - m.x, this.p.z - m.z); if (d > 0.05) Object.assign(this.p, { x: m.x, y: m.y, z: m.z }); }
   intoSpot(m) { const was = this.spot; this.spot = m.id; if (m.id != null) { const s = this.level.spots[m.id]; this.yaw = s.yaw; this.pitch = 0; this.crouched = this.boxed = false; const g = this.world.spotFx.get(m.id); if (g) g.visible = false; sound.play('cloth', { gain: 0.4 }); } else { const g = this.world.spotFx.get(m.was ?? was); if (g) g.visible = true; if (m.x != null) this.you({ ...m, spot: null }); } this.vx = this.vz = 0; }
@@ -165,7 +184,8 @@ export class Game {
   }
   things(dt) {
     for (let i = this.bits.length - 1; i >= 0; i--) {
-      const b = this.bits[i]; b.t += dt; if (b.t > b.life) { b.s.removeFromParent(); if (b.s.isSprite) b.s.material.dispose(); this.bits.splice(i, 1); continue; }
+      const b = this.bits[i]; b.t += dt; if (b.t > b.life) { b.s.removeFromParent(); if (b.s.isSprite) b.s.material.dispose(); b.done?.(); this.bits.splice(i, 1); continue; }
+      if (b.fn) { b.fn(b.t); continue; }
       if (b.pts) { const k = Math.min(b.pts.length - 1.001, b.t / 0.04), n = k | 0, a = b.pts[n], c = b.pts[n + 1]; b.s.position.set(a[0] + (c[0] - a[0]) * (k - n), a[1] + (c[1] - a[1]) * (k - n), a[2] + (c[2] - a[2]) * (k - n)); b.s.rotation.x += dt * 9; continue; }
       if (b.v) { b.v.y -= b.fall * dt; b.v.multiplyScalar(1 - Math.min(0.9, dt * 1.8)); b.s.position.addScaledVector(b.v, dt); b.s.material.rotation += b.spin * dt; const q = b.t / b.life; b.s.scale.setScalar(b.size * Math.min(1, q * 8) * (1 - q * q)); b.s.material.opacity = 1; continue; }
       if (b.over) { const a = b.over, q = b.t / 0.28, g = q < 1 ? 1 + 0.6 * Math.sin(q * Math.PI) - (1 - q) * (1 - q) : 1; b.s.position.set(a.pos.x, a.pos.y + (a.flags & F.crouch ? 1.45 : 1.95) + Math.sin(this.time * 22) * 0.012, a.pos.z); b.s.scale.setScalar(b.size * Math.max(0.05, g)); b.s.visible = a.root.visible; b.s.material.opacity = Math.min(1, (b.life - b.t) * 6); continue; }
@@ -184,24 +204,32 @@ export class Game {
   control(dt) {
     const [lx, ly] = this.input.look(); this.yaw -= lx; this.pitch = clamp(this.pitch - ly, -1.35, 1.3); const p = this.p, free = (this.role === 'hide' && (this.phase === PHASE.HIDE || this.phase === PHASE.SEEK)) || (this.role === 'seek' && this.phase === PHASE.SEEK);
     if (this.spot != null) { const s = this.level.spots[this.spot]; this.yaw = s.yaw + clamp(angle(s.yaw, this.yaw), -1.15, 1.15); this.pitch = clamp(this.pitch, -0.55, 0.5); const m = this.input.move(); if (m.y > 0.6 && this.time - (this.inAt ?? 0) > 1.2) { /* stay put: leaving is a decision, not a nudge */ } return; }
-    this.inAt = this.time; if (!free || !this.level) return;
+    this.inAt = this.time; if (this.haunt && this.level) this.fly(dt); if (!free || !this.level) return;
     const m = this.input.move(), S = SPEED[this.role], st = STAMINA[this.role]; if (this.role !== 'hide') this.boxed = false; let crouch = this.crouched || this.boxed; if (m.run && this.boxed && (m.x || m.y)) this.boxed = false; if (m.run && crouch && this.level.free(p.x, p.y, p.z, STAND)) crouch = this.crouched = false; if (!crouch && !this.level.free(p.x, p.y, p.z, STAND - 0.05)) crouch = true;
     const moving = Math.hypot(m.x, m.y) > 0.05; let run = m.run && !crouch && moving && m.y > -0.2 && !this.winded; if (run) { this.run -= dt / st; if (this.run <= 0) { this.run = 0; this.winded = this.time + STAMINA.lock; run = false; } } else this.run = Math.min(1, this.run + dt * STAMINA.back); if (this.winded && this.time > this.winded) this.winded = 0;
-    const v = crouch ? S.crouch : run ? S.run : S.walk, s = Math.sin(this.yaw), c = Math.cos(this.yaw), tx = (s * m.y - c * m.x) * v, tz = (c * m.y + s * m.x) * v; this.vx = damp(this.vx ?? 0, tx, 13, dt); this.vz = damp(this.vz ?? 0, tz, 13, dt); if (Math.abs(this.vx) + Math.abs(this.vz) < 0.02 && !moving) this.vx = this.vz = 0;
+    const v = (crouch ? S.crouch : run ? S.run : S.walk) * (this.time < (this.stun ?? 0) ? 0.3 : 1), s = Math.sin(this.yaw), c = Math.cos(this.yaw), tx = (s * m.y - c * m.x) * v, tz = (c * m.y + s * m.x) * v; this.vx = damp(this.vx ?? 0, tx, 13, dt); this.vz = damp(this.vz ?? 0, tz, 13, dt); if (Math.abs(this.vx) + Math.abs(this.vz) < 0.02 && !moving) this.vx = this.vz = 0;
     const ox = p.x, oz = p.z; this.level.move(p, this.vx * dt, this.vz * dt, dt, crouch ? CROUCH : STAND); const d = Math.hypot(p.x - ox, p.z - oz); this.speed = d / Math.max(dt, 1e-4); if (d < 0.35 * Math.hypot(this.vx, this.vz) * dt) { this.vx *= 0.6; this.vz *= 0.6; }
     this.walked = (this.walked ?? 0) + d; const stride = run ? 1.25 : 0.82; if (!crouch && this.walked > stride) { this.walked = 0; sound.step(this.map.step, run, { gain: this.role === 'seek' ? 0.55 : 0.5, where: {} }); }
     this.flags = (crouch ? F.crouch : 0) | (run ? F.run : 0) | (this.boxed ? F.box : this.torch ? F.torch : 0); this.sentAt = (this.sentAt ?? 0) + dt;
     if (this.sentAt > 1 / 16) { const key = `${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)},${this.yaw.toFixed(2)},${this.pitch.toFixed(1)},${this.flags}`; if (key !== this.sentKey || this.sentAt > 0.5) { this.sentAt = 0; this.sentKey = key; this.send({ t: 'mv', p: [+p.x.toFixed(3), +p.y.toFixed(3), +p.z.toFixed(3)], yaw: +(this.yaw % 6.28319).toFixed(3), pitch: +this.pitch.toFixed(2), f: this.flags }); } }
   }
+  /** Ghosts go where they look, through walls and floors. */
+  fly(dt) {
+    if (this.role !== 'out' && this.role !== 'safe') return; const m = this.input.move(), go = Math.hypot(m.x, m.y) > 0.05; if (this.following) { if (!go) return; this.following = false; this.sm = null; }
+    const h = this.haunt, B = this.level.reach, v = this.time < this.riseAt ? 0 : GHOST.speed * (m.run ? 1.15 : 0.85), s = Math.sin(this.yaw), c = Math.cos(this.yaw), up = Math.abs(this.pitch) < 0.22 ? 0 : Math.sin(this.pitch) * 1.1; this.vx = damp(this.vx ?? 0, (s * m.y - c * m.x) * v, 5, dt); this.vz = damp(this.vz ?? 0, (c * m.y + s * m.x) * v, 5, dt); this.vy = damp(this.vy ?? 0, up * m.y * v, 5, dt);
+    h.x = clamp(h.x + this.vx * dt, B[0], B[3]); h.y = clamp(h.y + this.vy * dt, B[1], B[4]); h.z = clamp(h.z + this.vz * dt, B[2], B[5]); this.speed = Math.hypot(this.vx, this.vz);
+    this.sentAt = (this.sentAt ?? 0) + dt; if (this.sentAt > 1 / 12) { const key = `${h.x.toFixed(2)},${h.y.toFixed(2)},${h.z.toFixed(2)},${this.yaw.toFixed(1)}`; if (key !== this.sentKey || this.sentAt > 1) { this.sentAt = 0; this.sentKey = key; this.send({ t: 'gh', p: [+h.x.toFixed(2), +h.y.toFixed(2), +h.z.toFixed(2)], yaw: +(this.yaw % 6.28319).toFixed(2) }); } }
+  }
   self(dt) {
-    const a = this.actors.get(this.me); if (!a || this.star === a) return; const counting = this.role === 'seek' && this.phase !== PHASE.SEEK, alive = this.role === 'hide' || this.role === 'seek'; const show = alive && this.spot == null && (this.role === 'hide' || counting || this.phase === PHASE.END) && (this.camDist ?? 2) > 0.5; a.root.visible = show; if (!show) return;
+    if (this.haunt && this.phase === PHASE.SEEK) { const a = this.actors.get(this.me); if (!a) return; a.root.visible = this.floating && this.time > this.riseAt - 0.4 && (this.camDist ?? 2) > 0.6; a.pos.set(this.haunt.x, this.haunt.y, this.haunt.z); a.yaw = this.yaw; a.speed = this.speed ?? 0; a.flags = F.ghost; a.pose(dt, null); return; }
+    const a = this.actors.get(this.me); if (!a || this.star === a) return; const counting = this.role === 'seek' && this.phase !== PHASE.SEEK, alive = this.role === 'hide' || this.role === 'seek'; const show = alive && this.spot == null && (this.role === 'hide' || (counting && !this.peeking) || this.phase === PHASE.END) && (counting || (this.camDist ?? 2) > 0.5); a.root.visible = show; if (!show) return;
     a.pos.set(this.p.x, this.p.y, this.p.z); a.yaw = this.yaw; a.pitch = this.pitch; a.flags = counting ? F.count : (this.flags ?? 0) | (this.held ? F.hold : 0); if (counting) a.yaw = this.level.base.yaw; a.speed = damp(a.speed, this.phase === PHASE.HIDE || this.phase === PHASE.SEEK ? this.speed ?? 0 : 0, 14, dt); const mv = Math.hypot(this.vx ?? 0, this.vz ?? 0) > 0.4 && a.speed > 0.3; a.pose(dt, mv ? Math.atan2(this.vx, this.vz) : null);
   }
   /** Who a spectator is following. */
   target() {
     const live = [...this.actors.values()].filter((a) => a.info.id !== this.me && (a.info.role === 'hide' || a.info.role === 'seek') && a.buf.length); let t = live.find((a) => a.info.id === this.watching); if (!t && live.length) { t = live.find((a) => a.info.role === 'hide') ?? live[0]; this.watching = t.info.id; } return t;
   }
-  nextTarget() { const l = [...this.actors.values()].filter((a) => a.info.id !== this.me && (a.info.role === 'hide' || a.info.role === 'seek') && a.buf.length); if (!l.length) return; const i = l.findIndex((a) => a.info.id === this.watching); this.watching = l[(i + 1) % l.length].info.id; this.sm = null; }
+  nextTarget() { if (this.haunt) { if (!this.following) { this.following = true; this.sm = null; this.target(); return; } } const l = [...this.actors.values()].filter((a) => a.info.id !== this.me && (a.info.role === 'hide' || a.info.role === 'seek') && a.buf.length); if (!l.length) return; const i = l.findIndex((a) => a.info.id === this.watching); this.watching = l[(i + 1) % l.length].info.id; this.sm = null; }
 
   behind(dt, x, y, z, crouch, back, side) { // over-the-shoulder camera that never goes through a wall
     const h = crouch ? 1.02 : 1.42; this.camH = damp(this.camH ?? h, h, 12, dt); this.sm ??= V(x, y, z); this.sm.x = x; this.sm.z = z; this.sm.y = damp(this.sm.y, y, 18, dt); const L = this.level, cp = Math.cos(this.pitch), f = V(Math.sin(this.yaw) * cp, Math.sin(this.pitch), Math.cos(this.yaw) * cp), r = V(-Math.cos(this.yaw), 0, Math.sin(this.yaw)), py = this.sm.y + this.camH;
@@ -213,9 +241,10 @@ export class Game {
     const c = this.cam, p = this.p; let fov = this.portrait ? 78 : 68; this.first = false; this.focus = c.position; const seekerLive = this.role === 'seek' && this.phase === PHASE.SEEK;
     if (this.shot && this.phase === PHASE.END) { const o = this.shot, k = this.time - o.at, d = o.d * (1 - 0.05 * Math.min(k, 3)), t = o.t + Math.sin(k * 0.4) * 0.05; c.position.set(o.x + Math.sin(t) * d, o.y + 1.4, o.z + Math.cos(t) * d); c.lookAt(o.x, o.y + 0.98, o.z); fov = this.portrait ? 66 : 50; c.fov = fov; c.updateProjectionMatrix(); this.sm = null; }
     else if (this.phase === PHASE.END || this.role === 'out' || this.role === 'safe' || this.role === 'wait' || !this.role) {
-      const a = this.target(); if (a) { const s = a.spot >= 0 ? this.level.spots[a.spot] : null, q = s ?? a.pos; if (s && !this.sm) this.yaw = s.yaw + Math.PI; this.behind(dt, s ? s.x + Math.sin(s.yaw) * 0.5 : q.x, q.y, s ? s.z + Math.cos(s.yaw) * 0.5 : q.z, a.flags & F.crouch, 2.7, 0.25); } else { const b = this.level?.base; if (b) { this.yaw += dt * 0.1; this.behind(dt, b.x, b.y, b.z, false, 3, 0); } }
+      const a = this.floating ? null : this.target(), h = this.floating && this.haunt; if (h) { this.behind(dt, h.x, h.y - 0.05, h.z, false, this.portrait ? 3.1 : 2.8, 0); this.focus = V(h.x, h.y, h.z); } else if (a) { const s = a.spot >= 0 ? this.level.spots[a.spot] : null, q = s ?? a.pos; if (s && !this.sm) this.yaw = s.yaw + Math.PI; this.behind(dt, s ? s.x + Math.sin(s.yaw) * 0.5 : q.x, q.y, s ? s.z + Math.cos(s.yaw) * 0.5 : q.z, a.flags & F.crouch, 2.7, 0.25); } else { const b = this.level?.base; if (b) { this.yaw += dt * 0.1; this.behind(dt, b.x, b.y, b.z, false, 3, 0); } }
       c.rotation.set(this.pitch, this.yaw + Math.PI, 0, 'YXZ');
     } else if (this.spot != null) { const s = this.level.spots[this.spot]; c.position.set(s.ex, s.ey + Math.sin(this.time * (this.held ? 0.6 : 1.7)) * (this.held ? 0.002 : 0.008), s.ez); c.rotation.set(this.pitch, this.yaw + Math.PI, 0, 'YXZ'); fov = this.portrait ? 74 : 62; this.sm = null; }
+    else if (this.peeking) { c.position.set(p.x, p.y + EYE, p.z); c.rotation.set(this.pitch, this.yaw + Math.PI, 0, 'YXZ'); this.first = true; }
     else if (seekerLive) {
       const crouch = this.flags & F.crouch, h = crouch ? EYE_CROUCH : EYE; this.eyeH = damp(this.eyeH ?? h, h, 12, dt); this.eyeY = damp(this.eyeY ?? p.y, p.y, 20, dt); if (Math.abs(this.eyeY - p.y) > 1) this.eyeY = p.y; const bob = Math.min(1, (this.speed ?? 0) / 4); this.phaseB = (this.phaseB ?? 0) + dt * (this.speed ?? 0) * 2.25;
       c.position.set(p.x + Math.cos(this.yaw) * Math.sin(this.phaseB) * 0.022 * bob, this.eyeY + this.eyeH + Math.abs(Math.cos(this.phaseB)) * 0.035 * bob, p.z - Math.sin(this.yaw) * Math.sin(this.phaseB) * 0.022 * bob); this.lunge = Math.max(0, (this.lunge ?? 0) - dt * 4); const l = Math.sin(this.lunge * Math.PI) * 0.16; c.position.x += Math.sin(this.yaw) * l; c.position.z += Math.cos(this.yaw) * l; c.rotation.set(this.pitch - l * 0.35, this.yaw + Math.PI, 0, 'YXZ'); this.first = true; fov += this.flags & F.run && this.speed > 4 ? 6 : 0;

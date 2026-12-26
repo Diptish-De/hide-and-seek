@@ -33,3 +33,31 @@ export class Disguise {
   }
   remove() { this.root.removeFromParent(); }
 }
+
+/** Someone who has been found: a bedsheet with a face. */
+export class Sheet {
+  constructor(tint = '#ffffff') {
+    const RINGS = 16, SEG = 42, pos = [], idx = [];
+    for (let j = 0; j <= RINGS; j++) for (let i = 0; i < SEG; i++) {
+      const t = j / RINGS, a = (i / SEG) * Math.PI * 2, dome = t < 0.34 ? Math.sin((t / 0.34) * Math.PI / 2) : 1, low = Math.max(0, (t - 0.34) / 0.66), wave = Math.cos(a * 7), r = 0.33 * dome * (1 + low * 0.24) + wave * low * low * 0.036;
+      const y = t < 0.34 ? 1.02 + 0.33 * Math.cos((t / 0.34) * Math.PI / 2) : 1.02 - low * 0.84 + (j === RINGS ? wave * 0.055 : 0); pos.push(Math.sin(a) * r, y, Math.cos(a) * r);
+      if (j < RINGS) { const n = (i + 1) % SEG, p = j * SEG + i, q = j * SEG + n; idx.push(p, p + SEG, q, q, p + SEG, q + SEG); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const skin = new THREE.MeshStandardMaterial({ color: tint, roughness: 1, emissive: tint, emissiveIntensity: 0.32, side: THREE.DoubleSide }), black = new THREE.MeshBasicMaterial({ color: INK }), pink = new THREE.MeshBasicMaterial({ color: '#ff9db0' }), ball = new THREE.SphereGeometry(1, 18, 12);
+    this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body); this.t = Math.random() * 9; this.squash = 0; this.own = [g, skin, black, pink, ball];
+    const line = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide })); line.scale.set(1.05, 1.015, 1.05); this.own.push(line.material); this.body.add(new THREE.Mesh(g, skin), line);
+    const part = (m, x, y, z, sx, sy, sz) => { const o = new THREE.Mesh(ball, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); this.body.add(o); return o; };
+    this.eyes = [-1, 1].map((u) => part(black, u * 0.115, 1.06, 0.3, 0.05, 0.078, 0.03)); for (const u of [-1, 1]) { part(new THREE.MeshBasicMaterial({ color: '#ffffff' }), u * 0.115 + 0.014, 1.09, 0.328, 0.016, 0.02, 0.01); part(pink, u * 0.2, 0.95, 0.26, 0.042, 0.025, 0.02); }
+    this.mouth = part(black, 0, 0.93, 0.33, 0.04, 0.03, 0.03); this.arms = [-1, 1].map((u) => part(skin, u * 0.37, 0.8, 0.1, 0.1, 0.085, 0.12));
+  }
+  /** Jump: arms up, mouth wide open. */
+  boo() { this.squash = 1; }
+  update(dt, speed = 0) {
+    this.t += dt; this.squash = Math.max(0, this.squash - dt * 0.9); const k = Math.min(1, this.squash * 1.6), s = 1 + k * 0.22 + Math.sin(this.squash * 22) * this.squash * 0.08;
+    this.body.position.y = 0.12 + Math.sin(this.t * 2.6) * 0.06; this.body.rotation.x = Math.min(0.42, speed * 0.075); this.body.rotation.z = Math.sin(this.t * 1.9) * 0.05; this.body.scale.set(0.82 / Math.sqrt(s), 0.82 * s, 0.82 / Math.sqrt(s));
+    this.mouth.scale.set(0.04 + k * 0.055, 0.03 + k * 0.1, 0.03 + k * 0.05); this.mouth.position.y = 0.93 - k * 0.05; this.arms.forEach((a, i) => { a.position.y = 0.8 + k * 0.28 + Math.sin(this.t * 3 + i * 2) * 0.03; a.position.z = 0.1 + k * 0.2; }); const blink = this.t % 3.7 < 0.12 ? 0.1 : 1; this.eyes.forEach((e) => { e.scale.y = 0.078 * blink * (1 + k * 0.35); });
+  }
+  remove() { this.root.removeFromParent(); this.own.forEach((o) => o.dispose()); }
+}
+export const SHEETS = ['#ffffff', '#dff1ff', '#ffe6f0', '#e9e2ff', '#e2fbe6', '#fff4d2'];

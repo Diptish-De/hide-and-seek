@@ -3,6 +3,7 @@ import { STAND, EYE } from './level.js';
 import { PHASE, SPEED, F, TAG } from './rules.js';
 
 export const BOT_NAMES = ['Marlow', 'Juno', 'Pip', 'Otto', 'Wren', 'Basil', 'Edie', 'Kit', 'Mabel', 'Rafi', 'Tamsin', 'Hugo', 'Nell', 'Ivo', 'Priya', 'Sol', 'Greta', 'Abel'];
+const EASE = { pause: 2.2, search: 0.3, crowd: 1.4, breath: 0.25, near: 0.5 }; // how thorough computer seekers are; set so that about a third of hiders get away (see tests/balance.test.js)
 const D = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) * 1.6, a.z - b.z);
 const turn = (a, b, k) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + Math.max(-k, Math.min(k, d)); };
 
@@ -18,7 +19,7 @@ export class Bot {
 
   phase(ph) {
     if (ph === PHASE.HIDE || ph === PHASE.LOAD) { this.reset(); if (ph === PHASE.HIDE && this.me.role === 'hide') { this.wait = this.r.rand() * 1.5; this.pickHide(null); } }
-    if (ph === PHASE.SEEK) { this.think = 0; if (this.me.role === 'seek') { this.reset(); this.wait = 0.4 + this.r.rand(); } }
+    if (ph === PHASE.SEEK) { this.think = 0; if (this.me.role === 'seek') { this.reset(); this.wait = 0.4 + this.r.rand(); if (this.tipoff) this.noise = { ...this.tipoff, w: this.r.t + 5, kind: 'peek' }; } this.tipoff = null; }
   }
 
   // ---- getting about ----
@@ -105,12 +106,20 @@ export class Bot {
     if (p.near < 9 || g < d * 0.75 + 3 || !this.chance(0.2)) return false;
     this.mode = 'home'; this.want = null; this.squat = this.dress = false; this.goTo(L.base, 'run'); return true;
   }
+  /** A ghost jumped out at this seeker. */
+  spooked() { this.path = null; this.seen = null; this.noise = null; this.mode = 'idle'; this.wait = 1.4; }
+  /** Someone is peeking: stand very still, if quick enough. */
+  freeze() { if (this.path && this.chance(0.35 + this.skill * 0.5)) { this.wait = 0.8 + this.r.rand() * 0.8; this.me.moving = 0; this.me.flags &= ~F.run; } }
+  /** What this seeker saw while cheating. */
+  glimpse() { const q = this.r.list.find((h) => h.role === 'hide' && this.r.canSee(this.me, h)); this.tipoff = q ? { x: q.x, y: q.y, z: q.z } : null; }
+  /** With several seekers about, each takes it easier, or nothing would stay hidden for long. */
+  get crowd() { let n = 0; for (const q of this.r.players.values()) if (q.role === 'seek') n++; return 1 + EASE.crowd * (Math.min(n, 4) - 1); }
   warned() { if (this.chance(this.skill * 0.75)) this.scare = 2.4; }
 
   // ---- seeking ----
   hear(kind, a, d, range, src) {
     const p = this.me; if (p.role !== 'seek' || src?.role === 'seek' || (this.seen && this.r.t - this.seen.t < 1.5)) return;
-    if (kind === 'breath' ? !this.chance(0.4) : !this.chance(0.35 + 0.5 * (1 - d / range))) return;
+    if (kind === 'breath' ? !this.chance(EASE.breath / this.crowd) : !this.chance(0.35 + 0.5 * (1 - d / range))) return;
     if (this.noise && this.noise.w > this.r.t && d > 6) return;
     const j = () => (this.r.rand() - 0.5) * Math.min(4, 0.6 + d * 0.22); this.noise = { x: a.x + j(), y: a.y, z: a.z + j(), w: this.r.t + 3, kind };
   }
@@ -146,15 +155,15 @@ export class Bot {
     }
     if (!this.walk(dt)) return;
     if (this.mode === 'check' && this.want != null) {
-      const s = L.spots[this.want]; p.yaw = Math.atan2(s.x - p.x, s.z - p.z); r.startSearch(p, this.want); this.done.set(this.want, r.t); this.want = null; this.mode = 'idle'; this.wait = 0.5 + r.rand() * 1.2; return;
+      const s = L.spots[this.want]; p.yaw = Math.atan2(s.x - p.x, s.z - p.z); r.startSearch(p, this.want); this.done.set(this.want, r.t); this.want = null; this.mode = 'idle'; this.wait = Math.min(2.8, (0.7 + r.rand() * EASE.pause) * this.crowd); this.look = p.yaw + (r.rand() - 0.5) * 4; return;
     }
-    if (this.mode === 'noise') { const s = L.spots.filter((s) => D({ x: s.ox, y: s.y, z: s.oz }, p) < 3.6 && !(r.t - this.done.get(s.id) < 25)); if (s.length && this.chance(0.7)) this.queue = s.sort((a, b) => D(a, p) - D(b, p)).slice(0, 2).map((x) => x.id); else { this.look = p.yaw + (r.rand() - 0.5) * 4; this.wait = 0.7; } }
+    if (this.mode === 'noise') { const s = L.spots.filter((s) => D({ x: s.ox, y: s.y, z: s.oz }, p) < 3.6 && !(r.t - this.done.get(s.id) < 25)); if (s.length && this.chance(EASE.near)) this.queue = s.sort((a, b) => D(a, p) - D(b, p)).slice(0, this.crowd > 1 ? 1 : 2).map((x) => x.id); else { this.look = p.yaw + (r.rand() - 0.5) * 4; this.wait = 0.7; } }
     this.next();
   }
   next() {
     const { me: p, r, L } = this; this.mode = 'patrol'; this.jams = 0;
     let id = this.queue?.shift();
-    if (id == null && this.chance(0.4)) { // the nearest place not looked in lately, more or less
+    if (id == null && this.chance(EASE.search / this.crowd)) { // the nearest place not looked in lately, more or less
       let bs = 1e9; for (const s of L.spots) { if (r.t - (this.done.get(s.id) ?? -99) < 55) continue; const c = D({ x: s.ox, y: s.y, z: s.oz }, p) + r.rand() * 12; if (c < bs) { bs = c; id = s.id; } }
     }
     if (id != null && !(r.checked.get(id) > r.t)) { const s = L.spots[id]; this.want = id; this.mode = 'check'; if (this.goTo({ x: s.ox, y: s.y, z: s.oz }, this.chance(0.2) ? 'run' : 'walk')) return; this.done.set(id, r.t); }

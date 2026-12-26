@@ -38,6 +38,8 @@ Hiders get 28 seconds. Then the seeker opens their eyes.
 
 - **Hiding places** (wardrobes, lockers, beds, bushes and more) take one person each. The seeker needs a moment to search one, and an empty one stays marked for a while.
 - **Disguises.** Every place has one: a box, a bin, a bush, a barrel or a vase. Stand still and you look like scenery; move and your feet show. Empty ones stand around as decoys, and you score when a seeker walks right past you.
+- **Ghosts.** Found, or safe at home? You turn into a bedsheet ghost. Float through walls, rattle an empty wardrobe to send a seeker the wrong way, or get close and shout boo.
+- **Peeking.** A counting seeker can cheat and peek through their fingers, twice. It costs points and everybody hears about it, so stand very still.
 - **Breath.** When a seeker listens or comes close, hold your breath. Run out and you gasp.
 - **Home** opens partway through the round. Touch the chalk circle to be safe for good.
 - **Classic**: once you are found, you watch. **Spreading**: once you are found, you seek.
@@ -52,6 +54,7 @@ Hiders get 28 seconds. Then the seeker opens their eyes.
 | Hold breath | Space | Hold breath |
 | Crouch, pebble, torch | C, G, F | buttons |
 | Whistle (hider), Listen (seeker) | Q | button |
+| Peek (while counting), Boo (ghost) | click | the big button |
 
 ## Put it online
 
