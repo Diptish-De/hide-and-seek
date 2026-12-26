@@ -10,8 +10,13 @@ const base = import.meta.env.BASE_URL;
 let anisotropy = 4;
 export const setAnisotropy = (n) => { anisotropy = n; };
 
+/** Free hosts sometimes answer "busy" when a scene asks for many files at once, so ask again before giving up. */
+async function stubborn(fn) {
+  for (const wait of [400, 1500, 4000]) { try { return await fn(); } catch { await new Promise((r) => setTimeout(r, wait * (0.7 + Math.random() * 0.6))); } }
+  return fn();
+}
 function once(key, fn) {
-  if (!cache.has(key)) cache.set(key, fn().catch((e) => { cache.delete(key); throw e; }));
+  if (!cache.has(key)) cache.set(key, stubborn(fn).catch((e) => { cache.delete(key); throw e; }));
   return cache.get(key);
 }
 
@@ -34,7 +39,11 @@ export const loadBin = (path) => once(path, async () => {
   if (!r.ok) throw new Error(`${path}: ${r.status}`);
   return r.arrayBuffer();
 });
-export const loadJson = (path) => once(path, async () => (await fetch(base + path)).json());
+export const loadJson = (path) => once(path, async () => {
+  const r = await fetch(base + path);
+  if (!r.ok) throw new Error(`${path}: ${r.status}`);
+  return r.json();
+});
 /** Frees models the next map does not use, so a phone survives an evening of changing scenes. */
 export function releaseProps(keep) {
   for (const [key, job] of cache) {

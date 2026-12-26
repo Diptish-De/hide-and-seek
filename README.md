@@ -2,6 +2,8 @@
 
 ![Hush: hide, hold your breath](public/ui/share.jpg)
 
+**[Play it now](https://diptish-de.github.io/hide-and-seek/)**
+
 Multiplayer hide and seek that runs in a browser, on phones and computers. One person counts, everyone else disappears. You can hold your breath, throw a pebble to send the seeker the wrong way, or run for home when nobody is looking.
 
 - **Play with friends.** Start a room and send the link or the four-letter code.
@@ -55,7 +57,7 @@ The game works in two ways and picks the right one by itself.
 
 **With a server (recommended).** Rooms live on the server, so they carry on when the person who made one leaves. Any host that runs Node or Docker will do. For [Render](https://render.com), choose New, then Blueprint, then this repository; [render.yaml](render.yaml) has the settings. There is also a [Dockerfile](Dockerfile).
 
-**As plain files.** Upload `dist` to any static host. Players then connect directly to the browser of whoever made the room, and find each other through the free public PeerJS service. This has limits:
+**As plain files.** Upload `dist` to any static host. The public copy is on GitHub Pages; `npm run publish:pages` builds and updates it. Players then connect directly to the browser of whoever made the room, and find each other through the free public PeerJS service. This has limits:
 
 - The room closes when its maker leaves.
 - Some company, school and mobile networks block direct connections, and those players cannot join.
