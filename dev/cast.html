@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf8"><style>body{margin:0}canvas{display:block}</style><canvas id="c"></canvas><script type="module">
+// Everybody in a row, for checking the cast. ?pose=run&mood=puff&yaw=0.4&ids=otis,blue&t=0.4
+import * as THREE from 'three'; import { Avatar } from '../src/avatar.js'; import { TONE } from '../src/post.js'; import { CAST } from '../shared/rules.js'; import { probe } from '../src/light.js';
+const q = new URLSearchParams(location.search), ids = q.get('ids')?.split(',') ?? CAST, cols = Number(q.get('cols') ?? 6), rows = Math.ceil(ids.length / cols);
+const r = new THREE.WebGLRenderer({ canvas: c, antialias: true, preserveDrawingBuffer: true }); r.setSize(innerWidth, innerHeight, false); r.toneMapping = TONE; r.toneMappingExposure = 1.35; probe.uPGain.value = 2.1;
+const s = new THREE.Scene(); s.background = new THREE.Color('#7fd0ea'); const W = cols * 1.05, cam = new THREE.PerspectiveCamera(16, innerWidth / innerHeight, 0.1, 60); const h = rows * 1.95, d = Math.max(h, W / cam.aspect) / 2 / Math.tan(cam.fov * Math.PI / 360); cam.position.set(0, h / 2 + 0.3, d); cam.lookAt(0, h / 2 - 0.12, 0);
+const k = new THREE.DirectionalLight('#fff1dc', 1.6); k.position.set(-2, 3, 3); s.add(k); const speed = { run: 5, walk: 1.6, crouchwalk: 1.2 }[q.get('pose')];
+const all = await Promise.all(ids.map((id) => Avatar.create(id))); all.forEach((a, i) => { a.object.position.set((i % cols - (cols - 1) / 2) * 1.05, (rows - 1 - Math.floor(i / cols)) * 1.95, 0); a.object.rotation.y = Number(q.get('yaw') ?? 0.35); s.add(a.object); a.mood = q.get('mood'); });
+const step = (t) => all.forEach((a) => { for (let i = 0; i < 12; i++) a.update(t / 12, speed ? { speed, crouch: q.get('pose') === 'crouchwalk' } : { pose: q.get('pose'), crouch: q.has('crouch') }); }); step(Number(q.get('t') ?? 0.6)); r.render(s, cam); window.ready = true;
+</script>

@@ -1,10 +1,10 @@
 # Hush
 
-![Hush: hide, hold your breath](public/ui/share.jpg)
+![Hush: hide, wear a box, try not to giggle](public/ui/share.jpg)
 
 **[Play it now](https://diptish-de.github.io/hide-and-seek/)**
 
-Multiplayer hide and seek that runs in a browser, on phones and computers. One person counts, everyone else disappears. You can hold your breath, throw a pebble to send the seeker the wrong way, or run for home when nobody is looking.
+Multiplayer hide and seek that runs in a browser, on phones and computers. One person counts, everyone else disappears. Squeeze into a wardrobe, tiptoe about under a cardboard box, hold your breath, or run for home when nobody is looking.
 
 - **Play with friends.** Start a room and send the link or the four-letter code.
 - **Play with strangers.** Press Play now to join whoever is playing. Computer players fill the empty places.
@@ -15,7 +15,7 @@ Multiplayer hide and seek that runs in a browser, on phones and computers. One p
 
 | | | |
 |---|---|---|
-| ![](public/ui/map_house.webp) **Number Nine**: a family house at dusk | ![](public/ui/map_school.webp) **After the Bell**: an empty school | ![](public/ui/map_park.webp) **Last Light**: a town park at golden hour |
+| ![](public/ui/map_house.webp) **Number Nine**: a family house at dusk | ![](public/ui/map_school.webp) **After the Bell**: an empty school | ![](public/ui/map_park.webp) **Picnic Park**: a sunny town park |
 | ![](public/ui/map_depot.webp) **Bay Fourteen**: a freight depot at 1 am | ![](public/ui/map_museum.webp) **Closed Mondays**: a museum after hours | |
 
 ## Run it
@@ -37,6 +37,7 @@ Open http://localhost:3000. The terminal also prints an address for other device
 Hiders get 28 seconds. Then the seeker opens their eyes.
 
 - **Hiding places** (wardrobes, lockers, beds, bushes and more) take one person each. The seeker needs a moment to search one, and an empty one stays marked for a while.
+- **Disguises.** Every place has one: a box, a bin, a bush, a barrel or a vase. Stand still and you look like scenery; move and your feet show. Empty ones stand around as decoys, and you score when a seeker walks right past you.
 - **Breath.** When a seeker listens or comes close, hold your breath. Run out and you gasp.
 - **Home** opens partway through the round. Touch the chalk circle to be safe for good.
 - **Classic**: once you are found, you watch. **Spreading**: once you are found, you seek.
@@ -47,6 +48,7 @@ Hiders get 28 seconds. Then the seeker opens their eyes.
 | Run | Shift | push the stick further |
 | Hide, search, get out | E | the big button |
 | Tag | click | the big button |
+| Disguise | X | the box button |
 | Hold breath | Space | Hold breath |
 | Crouch, pebble, torch | C, G, F | buttons |
 | Whistle (hider), Listen (seeker) | Q | button |
@@ -71,14 +73,14 @@ The game works in two ways and picks the right one by itself.
 | `shared` | Rules, rooms, computer players and the five places. No browser or Node code, so the same room runs on a server or in a browser. |
 | `server` | Serves the files and runs rooms over WebSocket. It checks every move and does not send seekers the position of a hider they cannot see. |
 | `src` | Drawing, sound, controls and menus. |
-| `tools` | Turns the source art into small files, bakes the lighting (`npm run bake`) and drives the game in Chrome for testing. |
+| `tools` | Sculpts the characters, draws the surfaces, repaints the furniture, bakes the lighting (`npm run bake`) and drives the game in Chrome for testing. |
 | `tests` | Rules, places, computer players, and garbage sent on purpose. |
 
 ## Credits
 
-- Characters and movement: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT.
-- Furniture, surfaces and skies: [Poly Haven](https://polyhaven.com), CC0.
-- Trees: [ez-tree](https://github.com/dgreenheck/ez-tree), MIT.
+- Characters, trees and surfaces are made by the scripts in [tools](tools) and [src/trees.js](src/trees.js).
+- Movement: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT.
+- Furniture (repainted by [tools/paint.mjs](tools/paint.mjs)) and skies: [Poly Haven](https://polyhaven.com), CC0.
 - Recorded sounds: [Kenney](https://kenney.nl), CC0. The rest is synthesised.
 - Drawn with [three.js](https://threejs.org), [postprocessing](https://github.com/pmndrs/postprocessing) and [N8AO](https://github.com/N8python/n8ao). Type: [Bricolage Grotesque](https://github.com/ateliertriay/bricolage), OFL.
 

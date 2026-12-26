@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { TREE, tree } from './trees.js';
 
 const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const texLoader = new THREE.TextureLoader();
@@ -21,7 +22,7 @@ function once(key, fn) {
 }
 
 export const loadGlb = (path) => once(path, () => gltf.loadAsync(base + path));
-export const loadProp = (id) => loadGlb(`props/${id}.glb`);
+export const loadProp = async (id) => (TREE.test(id) ? tree(id) : loadGlb(`props/${id}.glb`));
 export const loadSky = (id) => once(`sky/${id}`, async () => {
   const t = await new HDRLoader().loadAsync(`${base}sky/${id}.hdr`);
   t.mapping = THREE.EquirectangularReflectionMapping;

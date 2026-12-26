@@ -2,7 +2,7 @@ import { Kit, rng } from '../kit.js';
 
 export function school() {
   const k = new Kit('school', {
-    name: 'After the Bell', place: 'An empty school, 3.40 pm', blurb: 'Lockers you can squeeze into, a gym that echoes, and one long corridor nobody wants to cross.',
+    name: 'After the Bell', place: 'An empty school, 3.40 pm', blurb: 'Lockers you can squeeze into, a gym that echoes, and bins that are not all bins.',
     sky: 'kloofendal_48d_partly_cloudy_puresky', skyPower: 1, sun: { dir: [0.42, 0.62, 0.72], color: '#fff0d8', power: 5.2 }, indoor: true, ambience: 'school', exposure: 1.0, gain: 1.9, dust: true,
     bounds: [0, -3, 30, 19.5], vol: [0.25, -2.75, 29.75, 19.25], top: 4.9, step: 'hard', skyLight: [1.5, 1.8, 2.3], groundLight: [0.5, 0.5, 0.42], outside: 1.6, probe: [0.5, 0.5],
   });

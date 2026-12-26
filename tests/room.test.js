@@ -84,3 +84,14 @@ test('the round ends by naming at most two survivors and where they hid', () => 
   const { room, got, run } = makeRoom({ cfg: { map: 'house', fill: 8 } }, 3), a = room.join({ name: 'Asha', av: 'pinky' }); room.begin(); for (let i = 0; i < 400 && room.phase !== 'hide'; i++) { room.msg(a.id, { t: 'ready' }); run(0.1); } run(29); room.ends = room.t + 0.01; run(0.2);
   const m = got(a.id, (x) => x.t === 'result').at(-1); assert.ok(m.show.length >= 1 && m.show.length <= 2); for (const s of m.show) { const w = m.rows.find((r) => r.id === s.id); assert.ok(w.survived && !w.safe); assert.ok(Number.isFinite(s.x)); }
 });
+test('under a disguise a hider is slow, silent and not given away, and fooling a seeker pays', () => {
+  const g = start(), { room, hider: h, seeker: s } = g; toSeek(g); const b = openFloor(g); put(h, b.x, b.y, b.z); put(s, b.x + Math.sin(b.yaw) * 1.5, b.y, b.z + Math.cos(b.yaw) * 1.5, b.yaw + Math.PI); g.run(0.2);
+  room.msg(h.id, { t: 'mv', p: [h.x, h.y, h.z], yaw: 0, pitch: 0, f: F.box | F.run }); assert.ok(h.flags & F.box && h.flags & F.crouch && !(h.flags & F.run)); h.alarms.clear(); g.run(0.5); assert.equal(h.alarms.size, 0); assert.ok(h.passed);
+  const row = g.got(s.id, (m) => m.t === 's').at(-1).p.find((r) => r[0] === h.id); assert.ok(row[6] & F.box, 'the seeker is told it is a box'); const was = h.score; h.near = 9; put(s, room.level.spawns[0].x, room.level.spawns[0].y, room.level.spawns[0].z); g.run(0.2);
+  if (h.near > 4.5) assert.ok(h.score >= was + 40); room.msg(s.id, { t: 'mv', p: [s.x, s.y, s.z], yaw: 0, pitch: 0, f: F.box }); assert.ok(!(s.flags & F.box), 'seekers get no disguise');
+});
+test('hitting a disguise finds the hider; hitting a decoy only uses it up', () => {
+  const g = start({}, 3), { room, hiders: [h], seeker: s } = g; toSeek(g); assert.ok(room.decoys.length >= 5); for (const [, x, y, z] of room.decoys) assert.ok(room.level.free(x, y, z, 1), 'decoys stand on open floor');
+  const n = room.decoys.length, [, x, y, z] = room.decoys[0]; put(s, x, y, z); room.msg(s.id, { t: 'tag' }); assert.equal(room.decoys.length, n - 1); assert.equal(h.role, 'hide'); assert.equal(g.got(h.id, (m) => m.k === 'dud').length, 1); g.run(1);
+  const b = openFloor(g); put(h, b.x, b.y, b.z); h.flags = F.box | F.crouch; put(s, b.x + Math.sin(b.yaw), b.y, b.z + Math.cos(b.yaw), b.yaw + Math.PI); room.msg(s.id, { t: 'tag' }); assert.equal(h.role, 'out'); assert.equal(h.hidIn, 'disguise'); assert.equal(g.got(s.id, (m) => m.k === 'found')[0].box, 1);
+});

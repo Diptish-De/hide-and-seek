@@ -1,6 +1,7 @@
 // Outdoor dressing: hedges made of leaf cards, grass that follows the camera, water, playground shapes.
 import * as THREE from 'three';
-import { loadProp } from './assets.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { puff } from './trees.js';
 import { probe, probeLit } from './light.js';
 import { BUILD } from './fx.js';
 import { rng } from '../shared/kit.js';
@@ -42,44 +43,36 @@ Object.assign(BUILD, {
 });
 function planar(g, m, flat) { const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + (flat ? 0 : p.getZ(i))) / m, (flat ? p.getZ(i) : p.getY(i) * 1.4) / m); }
 
-/** One draw call for every hedge on the map: leaf cards over a dark core. */
-export async function hedges(world) {
+/** Clipped hedges: a leafy block with puffs along the top and sides, so the outline is soft. */
+export function hedges(world) {
   const list = world.map.fx.filter((f) => f.type === 'hedge'); if (!list.length) return;
-  const src = (await loadProp('bush_a')).scene; let leaf; src.traverse((o) => { if (o.isMesh && /leaves/.test(o.material.name)) leaf = o.material; });
-  const R = rng(5), core = [], cards = [], dens = world.q.name === 'low' ? 6 : world.q.name === 'medium' ? 12 : 24;
+  const R = rng(5), core = [], puffs = [], every = world.q.name === 'low' ? 0.75 : 0.5, C = ['#4aa53f', '#58b548', '#6cc653'].map((c) => new THREE.Color(c));
   for (const f of list) {
-    const b = new THREE.BoxGeometry(f.w - 0.12, f.h - 0.06, f.d - 0.12); b.translate(f.x, f.h / 2 - 0.03, f.z); const p = b.attributes.position, n = b.attributes.normal, uv = b.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (n.getX(i) ? p.getZ(i) : p.getX(i)) / 0.9, (n.getY(i) ? p.getZ(i) : p.getY(i)) / 0.9); core.push(b);
-    const faces = [[f.w, f.h, (u, v) => [f.x + u, v, f.z + f.d / 2], [0, 0, 1]], [f.w, f.h, (u, v) => [f.x + u, v, f.z - f.d / 2], [0, 0, -1]], [f.d, f.h, (u, v) => [f.x + f.w / 2, v, f.z + u], [1, 0, 0]], [f.d, f.h, (u, v) => [f.x - f.w / 2, v, f.z + u], [-1, 0, 0]], [f.w, f.d, (u, v) => [f.x + u, f.h, f.z + v - f.d / 2], [0, 1, 0]]];
-    for (const [W, H, at, n] of faces) for (let i = 0; i < W * H * dens; i++) { const [x, y, z] = at((R() - 0.5) * W, R() * H); if (x < 0 && n[0] < 0 || z < 0 && n[2] < 0 || x > world.map.bounds[2] && n[0] > 0 || z > world.map.bounds[3] && n[2] > 0) continue; cards.push([x, y, z, n]); }
+    const b = new THREE.BoxGeometry(f.w - 0.1, f.h - 0.1, f.d - 0.1); b.translate(f.x, f.h / 2 - 0.05, f.z); const p = b.attributes.position, n = b.attributes.normal, uv = b.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (n.getX(i) ? p.getZ(i) : p.getX(i)) / 1.6, (n.getY(i) ? p.getZ(i) : p.getY(i)) / 1.6); core.push(b);
+    const along = (x0, z0, x1, z1, y, r) => { const L = Math.hypot(x1 - x0, z1 - z0), k = Math.max(1, Math.round(L / every)); for (let i = 0; i <= k; i++) { const t = i / k; puffs.push([x0 + (x1 - x0) * t, y + (R() - 0.5) * 0.08, z0 + (z1 - z0) * t, r * (0.85 + R() * 0.35)]); } };
+    const x0 = f.x - f.w / 2 + 0.2, x1 = f.x + f.w / 2 - 0.2, z0 = f.z - f.d / 2 + 0.2, z1 = f.z + f.d / 2 - 0.2, r = every * 0.62, y = f.h - 0.16;
+    if (f.w >= f.d) { along(x0, z0, x1, z0, y, r); if (z1 - z0 > 0.25) along(x0, z1, x1, z1, y, r); } else { along(x0, z0, x0, z1, y, r); if (x1 - x0 > 0.25) along(x1, z0, x1, z1, y, r); }
   }
-  const { mergeGeometries } = await import('three/addons/utils/BufferGeometryUtils.js');
   const c = mesh(mergeGeometries(core), world.material('hedge')); c.castShadow = c.receiveShadow = true; world.scene.add(c);
-  const m = leaf.clone(); m.userData = {}; m.alphaTest = 0.4; m.transparent = false; m.side = THREE.DoubleSide; m.color.set('#b9cc8c'); m.roughness = 0.95; m.normalMap = null; world.sway(m, 'hedge'); probeLit(m, m.userData.sway);
-  const q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), z = new THREE.Vector3(0, 0, 1), o = new THREE.Object3D();
-  // Tiled so distant hedges are culled.
-  const tiles = new Map(); for (const k of cards) { const id = `${Math.floor(k[0] / 15)},${Math.floor(k[2] / 15)}`; tiles.has(id) ? tiles.get(id).push(k) : tiles.set(id, [k]); }
-  const card = new THREE.PlaneGeometry(1, 1), cn = card.attributes.normal; for (let i = 0; i < 4; i++) cn.setXYZ(i, card.attributes.position.getX(i) * 0.7, card.attributes.position.getY(i) * 0.7 + 0.25, 0.8);
-  for (const t of tiles.values()) {
-    const im = new THREE.InstancedMesh(card, m, t.length);
-    t.forEach(([x, y, zz, n], i) => { q.setFromUnitVectors(z, new THREE.Vector3(n[0] + (R() - 0.5) * 1.1, n[1] + (R() - 0.3) * 0.8, n[2] + (R() - 0.5) * 1.1).normalize()); q2.setFromAxisAngle(z, R() * 6.283); const s = 0.3 + R() * 0.24; o.position.set(x + n[0] * 0.02, y, zz + n[2] * 0.02); o.quaternion.copy(q).multiply(q2); o.scale.setScalar(s); o.updateMatrix(); im.setMatrixAt(i, o.matrix); });
-    im.computeBoundingSphere(); im.receiveShadow = true; im.castShadow = false; world.scene.add(im);
-  }
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.95 }), g = puff(0, 0, 0, 1, R, 12, 8), o = new THREE.Object3D(); probeLit(m);
+  const tiles = new Map(); for (const k of puffs) { const id = `${Math.floor(k[0] / 15)},${Math.floor(k[2] / 15)}`; tiles.has(id) ? tiles.get(id).push(k) : tiles.set(id, [k]); } // tiled so distant hedges are culled
+  for (const t of tiles.values()) { const im = new THREE.InstancedMesh(g, m, t.length); t.forEach(([x, y, z, r], i) => { o.position.set(x, y, z); o.rotation.y = R() * 6.283; o.scale.setScalar(r); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, C[Math.floor(R() * 3)]); }); im.computeBoundingSphere(); im.receiveShadow = true; world.scene.add(im); }
 }
 
 /** Grass tufts wrapped around the camera; the shader hides them on paths, water and buildings. */
 export function grass(world) {
-  const m = world.map, count = { low: 2500, medium: 7000, high: 22000 }[world.q.name], RAD = world.q.name === 'high' ? 15 : 10;
+  const m = world.map, count = { low: 1200, medium: 3000, high: 8000 }[world.q.name], RAD = world.q.name === 'high' ? 15 : 10;
   const [x0, z0, x1, z1] = m.bounds, N = 512, mask = new Uint8Array(N * N).fill(255), sx = N / (x1 - x0), sz = N / (z1 - z0);
   const cut = (a, b, c, d, pad = 0.08) => { for (let j = Math.max(0, Math.floor((b - pad - z0) * sz)); j < Math.min(N, (d + pad - z0) * sz); j++) for (let i = Math.max(0, Math.floor((a - pad - x0) * sx)); i < Math.min(N, (c + pad - x0) * sx); i++) mask[j * N + i] = 0; };
   for (const b of m.boxes) if (b.y0 < 0.3 && b.mat !== 'grass') cut(b.x - b.hx, b.z - b.hz, b.x + b.hx, b.z + b.hz); for (const f of m.fx) if (f.type === 'hedge') cut(f.x - f.w / 2, f.z - f.d / 2, f.x + f.w / 2, f.z + f.d / 2, -0.05);
   if (m.pond) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = x0 + i / sx - m.pond[0], z = z0 + j / sz - m.pond[1]; if ((x / (m.pond[2] + 0.4)) ** 2 + (z / (m.pond[3] + 0.4)) ** 2 < 1) mask[j * N + i] = 0; }
   const tex = new THREE.DataTexture(mask, N, N, THREE.RedFormat); tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true;
   const pos = [], nor = [], col = [], idx = [], R = rng(3);
-  for (let b = 0; b < 5; b++) { const a = R() * 6.283, w = 0.011 + R() * 0.008, h = 0.6 + R() * 0.4, lean = 0.12 + R() * 0.3, cx = (R() - 0.5) * 0.16, cz = (R() - 0.5) * 0.16, dx = Math.cos(a), dz = Math.sin(a), i0 = pos.length / 3;
-    for (const [s, y, l] of [[-1, 0, 0], [1, 0, 0], [-0.75, 0.55, 0.35], [0.75, 0.55, 0.35], [0, 1, 1]]) { pos.push(cx + dx * w * s - dz * lean * l * 0.35, y * h, cz + dz * w * s + dx * lean * l * 0.35); nor.push(0, 1, 0); const g = 0.72 + y * 0.5; col.push(g, g, g * 0.9); } idx.push(i0, i0 + 1, i0 + 2, i0 + 1, i0 + 3, i0 + 2, i0 + 2, i0 + 3, i0 + 4); }
+  for (let b = 0; b < 4; b++) { const a = R() * 6.283, w = 0.024 + R() * 0.012, h = 0.6 + R() * 0.4, lean = 0.12 + R() * 0.3, cx = (R() - 0.5) * 0.14, cz = (R() - 0.5) * 0.14, dx = Math.cos(a), dz = Math.sin(a), i0 = pos.length / 3;
+    for (const [s, y, l] of [[-1, 0, 0], [1, 0, 0], [-0.75, 0.55, 0.35], [0.75, 0.55, 0.35], [0, 1, 1]]) { pos.push(cx + dx * w * s - dz * lean * l * 0.35, y * h, cz + dz * w * s + dx * lean * l * 0.35); nor.push(0, 1, 0); const g = 0.78 + y * 0.6; col.push(g * (0.86 + y * 0.3), g, g * 0.8); } idx.push(i0, i0 + 1, i0 + 2, i0 + 1, i0 + 3, i0 + 2, i0 + 2, i0 + 3, i0 + 4); }
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
   const off = new Float32Array(count * 4); for (let i = 0; i < count; i++) { off[i * 4] = R() * RAD * 2; off[i * 4 + 1] = R() * RAD * 2; off[i * 4 + 2] = R(); off[i * 4 + 3] = R(); } g.setAttribute('aOff', new THREE.InstancedBufferAttribute(off, 4)); g.instanceCount = count;
-  const mat = new THREE.MeshStandardMaterial({ color: '#a3b765', roughness: 0.9, side: THREE.DoubleSide, vertexColors: true });
+  const mat = new THREE.MeshStandardMaterial({ color: '#7cc248', roughness: 0.9, side: THREE.DoubleSide, vertexColors: true });
   const uC = { value: new THREE.Vector3() }, extra = (s) => {
     Object.assign(s.uniforms, { uC, uMask: { value: tex }, uB: { value: new THREE.Vector4(x0, z0, 1 / (x1 - x0), 1 / (z1 - z0)) }, uT: world.uTime ??= { value: 0 } });
     s.vertexShader = 'attribute vec4 aOff; uniform vec3 uC; uniform sampler2D uMask; uniform vec4 uB; uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', `
@@ -87,7 +80,7 @@ export function grass(world) {
       float gs = texture2D(uMask, (gp - uB.xy) * uB.zw).r * step(uB.x, gp.x) * step(uB.y, gp.y) * step(gp.x, uB.x + 1.0 / uB.z) * step(gp.y, uB.y + 1.0 / uB.w); gs = step(0.6, gs) * (1.0 - smoothstep(RR * 0.6, RR, gd)) * (0.09 + 0.13 * aOff.z);
       float ga = aOff.w * 6.283; vec3 q = vec3(position.x * cos(ga) - position.z * sin(ga), position.y * gs, position.x * sin(ga) + position.z * cos(ga)); q.xz *= step(0.001, gs);
       float wv = sin(uT * 1.7 + gp.x * 0.6 + gp.y * 0.4) * 0.05 + sin(uT * 4.1 + gp.x * 2.0) * 0.015; q.xz += wv * position.y * position.y * vec2(1.0, 0.5) * step(0.001, gs);
-      vec3 transformed = vec3(gp.x, 0.0, gp.y) + q;`);
+      vec3 transformed = vec3(gp.x, 0.0, gp.y) + q;`); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);').replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a = 0.0;');
   }; extra.key = 'grass' + RAD; probeLit(mat, extra);
   const o = new THREE.Mesh(g, mat); o.frustumCulled = false; o.receiveShadow = true; world.scene.add(o); world.anim.push(() => world.focus && uC.value.copy(world.focus)); void probe;
 }

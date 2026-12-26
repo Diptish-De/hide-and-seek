@@ -1,7 +1,7 @@
 // Keyboard + mouse, or thumbs. Produces a movement vector, look deltas and named actions.
 export const isTouch = () => matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('touch');
 
-const KEYS = { KeyE: 'use', Space: 'breath', KeyQ: 'signal', KeyG: 'throw', KeyF: 'torch', KeyC: 'crouch', ControlLeft: 'crouch', KeyT: 'say', KeyR: 'emote', Tab: 'board', Escape: 'menu' };
+const KEYS = { KeyE: 'use', Space: 'breath', KeyQ: 'signal', KeyG: 'throw', KeyF: 'torch', KeyC: 'crouch', KeyX: 'box', ControlLeft: 'crouch', KeyT: 'say', KeyR: 'emote', Tab: 'board', Escape: 'menu' };
 
 export class Input {
   constructor(canvas, pad) {

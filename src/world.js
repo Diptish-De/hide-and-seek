@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { TREE } from './trees.js';
+import { DISGUISE } from '../shared/rules.js';
 import { MATERIALS } from '../shared/materials.js';
 import { loadProp, loadSky, loadTex } from './assets.js';
 import { loadVolume, probe, probeLit } from './light.js';
@@ -24,7 +26,7 @@ export class World {
   }
 
   async load(progress = () => {}) {
-    const ids = [...new Set(this.map.props.map((p) => p.id))];
+    const ids = [...new Set(this.map.props.map((p) => p.id))]; const dress = (this.pending ??= []); dress.push(loadProp(DISGUISE[this.map.id][0]).then((g) => { this.dressing = g.scene; }));
     let done = 0; const total = ids.length + 3, tick = (x) => { progress(++done / total); return x; };
     const [, sky, ...props] = await Promise.all([
       loadVolume(this.map.id).then((v) => { this.volume = v; tick(); }), loadSky(this.map.sky).then(tick), ...ids.map((id) => loadProp(id).then(tick)),
@@ -54,7 +56,7 @@ export class World {
     if (d.emit) { mat.emissive.set('#fff3df'); mat.emissiveIntensity = d.emit; }
     if (d.tex) {
       const set = (k, slot) => loadTex(d.tex, k).then((t) => { mat[slot] = t; mat.needsUpdate = true; }).catch(() => {});
-      const jobs = [set('c', 'map')]; if (this.q.normals) jobs.push(set('n', 'normalMap')); if (d.rough == null) { mat.roughness = d.gloss ? 0.75 : 1; if (this.q.normals) jobs.push(set('r', 'roughnessMap')); }
+      const jobs = [set('c', 'map')]; if (d.rough == null) mat.roughness = d.gloss ? 0.42 : 0.95;
       (this.pending ??= []).push(...jobs);
     }
     probeLit(mat); return (this.mats[id] = mat);
@@ -98,7 +100,7 @@ export class World {
       const mat = o.material; mat.envMapIntensity = 1;
       const leafy = mat.alphaTest > 0 || mat.transparent;
       if (leafy) { mat.transparent = false; mat.alphaTest = Math.max(0.35, mat.alphaTest || 0); mat.side = THREE.DoubleSide; }
-      if (/^(oak|ash|aspen|pine|bush|shrub|fern)/.test(id)) { mat.roughness = 0.95; if (mat.alphaTest > 0) { mat.color.set(/^(oak|ash|bush)/.test(id) ? '#8fb060' : /^pine/.test(id) ? '#7f9f6a' : '#c9c39a'); mat.normalMap = null; mat.shadowSide = THREE.DoubleSide; this.sway(mat, id); } }
+      if (TREE.test(id) || id === 'fern') { mat.roughness = 0.95; if (mat.name === 'leaves' || mat.alphaTest > 0) this.sway(mat, id); }
       probeLit(mat, mat.userData.sway);
       for (const ps of tiles.values()) {
         const mesh = new THREE.InstancedMesh(o.geometry, mat, ps.length);
@@ -108,10 +110,15 @@ export class World {
     });
   }
 
+  /** A copy of what hiders on this map can hide under. */
+  disguise() {
+    const g = new THREE.Group(), o = this.dressing.clone(); o.scale.setScalar(DISGUISE[this.map.id][1]); g.add(o);
+    o.traverse((m) => { if (m.isMesh) { m.userData = { shared: true }; m.castShadow = m.receiveShadow = true; probeLit(m.material, m.material.userData.sway); } }); return g;
+  }
   sway(mat, id) {
     const t = (this.uTime = uTime), k = /^(oak|ash|pine|aspen)/.test(id) ? 0.05 : 0.02;
     const f = (s) => { s.uniforms.uT = t; s.vertexShader = 'uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n#ifdef USE_INSTANCING\n vec3 ip = instanceMatrix[3].xyz;\n#else\n vec3 ip = vec3(0.);\n#endif\n float sw = sin(uT * 1.3 + ip.x + position.x * 1.7 + position.z) + 0.5 * sin(uT * 2.9 + ip.z + position.y * 2.);\n transformed.xz += sw * ${k.toFixed(3)} * vec2(1., .6);`); };
-    const g = f; const h = (x) => { g(x); x.fragmentShader = x.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directSpecular *= 0.12; reflectedLight.indirectSpecular *= 0.12;'); }; h.key = `sway${k}`; mat.userData.sway = h;
+    const g = f; const h = (x) => { g(x); x.fragmentShader = x.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directSpecular *= 0.12; reflectedLight.indirectSpecular *= 0.12;').replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a = ' + (id === 'fern' ? '0.3' : '0.8') + ';'); }; h.key = `sway${k}`; mat.userData.sway = h;
   }
 
   furniture() {
@@ -170,7 +177,7 @@ export class World {
 }
 
 export const QUALITY = {
-  low: { shadows: 0, normals: false, ao: false, dpr: 1, name: 'low' },
-  medium: { shadows: 1024, normals: true, ao: false, dpr: 1.5, name: 'medium' },
-  high: { shadows: 2048, normals: true, ao: true, dpr: 2, name: 'high' },
+  low: { shadows: 0, ao: false, dpr: 1, name: 'low' },
+  medium: { shadows: 1024, ao: false, ink: true, dpr: 1.5, name: 'medium' },
+  high: { shadows: 2048, ao: true, dpr: 2, name: 'high' },
 };

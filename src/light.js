@@ -47,6 +47,7 @@ const FRAG = `
   vec3 pA = texture(uPA, pc).rgb * uPGain; vec3 pD = texture(uPB, pc).rgb * uPGain;
   { vec3 q = max(-pc, pc - 1.0) / uPS; float o = smoothstep(uPEdge * 0.6, uPEdge, max(q.x, max(q.y, q.z))); pA = mix(pA, uPOut, o); pD = mix(pD, vec3(0.0, 0.35, 0.0) * dot(uPOut, vec3(0.333)), o); }
   float pL = max(1e-4, dot(pA, vec3(0.2126, 0.7152, 0.0722)));
+  { float k = 1.3 * pow(pL, 0.55); pA = mix(vec3(1.0), pA / pL, 0.4) * k; pD *= k / pL; pL = k; } // picture-book light: gentler shadows, less coloured lamps
   vec3 pd = pD / pL;
   float wrap = dot(pd, wN);
   irradiance = pA * max(0.06, 1.0 + wrap) ;

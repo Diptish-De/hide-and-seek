@@ -1,7 +1,7 @@
 <!doctype html><meta charset="utf8"><style>body{margin:0;background:#000}canvas{display:block}</style><canvas id="c"></canvas><script type="module">
 import * as THREE from 'three'; import { getMap } from '../shared/maps/index.js'; import { World, QUALITY } from '../src/world.js'; import { Post, TONE } from '../src/post.js'; import { Avatar } from '../src/avatar.js'; import { probeLit } from '../src/light.js'; import { setAnisotropy } from '../src/assets.js';
 const q = new URLSearchParams(location.search), map = getMap(q.get('map') || 'house');
-const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true }); r.setSize(innerWidth, innerHeight); r.toneMapping = TONE; r.toneMappingExposure = (map.exposure ?? 1) * 1.35; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; setAnisotropy(8);
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true }); r.setSize(innerWidth, innerHeight); r.toneMapping = TONE; r.toneMappingExposure = (map.exposure ?? 1) * 1.5; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; setAnisotropy(8);
 const Q = QUALITY[q.get('q') || 'high']; const w = await new World(r, map, Q).load();
 const cam = new THREE.PerspectiveCamera(+(q.get('fov') || 68), innerWidth / innerHeight, 0.05, 220);
 window.view = (c) => { const [x, y, z, yaw, pitch] = c.split(',').map(Number); cam.position.set(x, y, z); cam.rotation.set(THREE.MathUtils.degToRad(pitch || 0), THREE.MathUtils.degToRad(yaw + 180), 0, 'YXZ'); return frames(10); };

@@ -2,7 +2,7 @@ import { Kit, rng } from '../kit.js';
 
 export function museum() {
   const k = new Kit('museum', {
-    name: 'Closed Mondays', place: 'A museum, after the guards go home', blurb: 'Marble floors carry every footstep. Stand very still among the statues and you might pass for one.',
+    name: 'Closed Mondays', place: 'A museum, after the guards go home', blurb: 'Marble floors carry every footstep. Stand very still and you could be a priceless vase.',
     sky: 'qwantani_night_puresky', skyPower: 0.14, sun: null, ambience: 'museum', flashlight: true, exposure: 1.05, gain: 1.8, dust: true,
     bounds: [0, 0, 34, 26], vol: [0.3, 0.3, 33.7, 25.7], top: 5.1, step: 'marble', skyLight: [0.12, 0.17, 0.32], groundLight: [0.03, 0.04, 0.06], probe: [0.55, 0.55], outside: 2,
   });
@@ -15,15 +15,15 @@ export function museum() {
   const out = { h: H, t: 0.3, trim: 'trimdark' };
   // Rooms: antiquities (NW), sea (N), armoury (NE), east wing (E), porcelain (SE), entrance (S), natural history (SW), store (W)
   k.wall(-0.15, 0, 12, 0, { ...out, a: 'castle', b: 'galleryred', open: [W(4), W(8.5)] }); k.wall(12, 0, 23, 0, { ...out, a: 'castle', b: 'galleryblue', open: [W(3), W(8)] }); k.wall(23, 0, 34.15, 0, { ...out, a: 'castle', b: 'castle', open: [W(5.5)] });
-  k.wall(-0.15, 26, 11, 26, { ...out, a: 'gallerygreen', b: 'castle', open: [W(4), W(8.5)] }); k.wall(11, 26, 23, 26, { ...out, a: 'marble', b: 'castle' }); k.wall(23, 26, 34.15, 26, { ...out, a: 'galleryblue', b: 'castle', open: [W(3), W(8)] });
+  k.wall(-0.15, 26, 11, 26, { ...out, a: 'gallerygreen', b: 'castle', open: [W(4), W(8.5)] }); k.wall(11, 26, 23, 26, { ...out, a: 'museumwall', b: 'castle' }); k.wall(23, 26, 34.15, 26, { ...out, a: 'galleryblue', b: 'castle', open: [W(3), W(8)] });
   k.wall(0, 0, 0, 9, { ...out, a: 'castle', b: 'galleryred', open: [W(4.5)] }); k.wall(0, 9, 0, 17, { ...out, a: 'castle', b: 'concretewall' }); k.wall(0, 17, 0, 26, { ...out, a: 'castle', b: 'gallerygreen', open: [W(4.5)] });
   k.wall(34, 0, 34, 9, { ...out, a: 'castle', b: 'castle', open: [W(4.5)] }); k.wall(34, 9, 34, 17, { ...out, a: 'galleryred', b: 'castle', open: [W(4)] }); k.wall(34, 17, 34, 26, { ...out, a: 'galleryblue', b: 'castle', open: [W(4.5)] });
   const inn = { h: H, t: 0.3, trim: 'trimdark' };
-  k.wall(0, 9, 11, 9, { ...inn, a: 'galleryred', b: 'concretewall', open: [D(8.6, 1.2)] }); k.wall(11, 9, 23, 9, { ...inn, a: 'galleryblue', b: 'marble', open: [D(6, 2.6)] }); k.wall(23, 9, 34, 9, { ...inn, a: 'castle', b: 'galleryred', open: [D(5.5)] });
-  k.wall(0, 17, 11, 17, { ...inn, a: 'concretewall', b: 'gallerygreen', open: [D(2.6, 1.2)] }); k.wall(11, 17, 23, 17, { ...inn, a: 'marble', b: 'marble', open: [D(6, 3)] }); k.wall(23, 17, 34, 17, { ...inn, a: 'galleryred', b: 'galleryblue', open: [D(6.5)] });
+  k.wall(0, 9, 11, 9, { ...inn, a: 'galleryred', b: 'concretewall', open: [D(8.6, 1.2)] }); k.wall(11, 9, 23, 9, { ...inn, a: 'galleryblue', b: 'museumwall', open: [D(6, 2.6)] }); k.wall(23, 9, 34, 9, { ...inn, a: 'castle', b: 'galleryred', open: [D(5.5)] });
+  k.wall(0, 17, 11, 17, { ...inn, a: 'concretewall', b: 'gallerygreen', open: [D(2.6, 1.2)] }); k.wall(11, 17, 23, 17, { ...inn, a: 'museumwall', b: 'museumwall', open: [D(6, 3)] }); k.wall(23, 17, 34, 17, { ...inn, a: 'galleryred', b: 'galleryblue', open: [D(6.5)] });
   k.wall(12, 0, 12, 9, { ...inn, a: 'galleryred', b: 'galleryblue', open: [D(4.4)] }); k.wall(23, 0, 23, 9, { ...inn, a: 'galleryblue', b: 'castle', open: [D(4.4)] });
-  k.wall(11, 9, 11, 17, { ...inn, a: 'concretewall', b: 'marble', open: [D(5.6, 1.2)] }); k.wall(23, 9, 23, 17, { ...inn, a: 'marble', b: 'galleryred', open: [D(4)] });
-  k.wall(11, 17, 11, 26, { ...inn, a: 'gallerygreen', b: 'marble', open: [D(5)] }); k.wall(23, 17, 23, 26, { ...inn, a: 'marble', b: 'galleryblue', open: [D(5)] });
+  k.wall(11, 9, 11, 17, { ...inn, a: 'concretewall', b: 'museumwall', open: [D(5.6, 1.2)] }); k.wall(23, 9, 23, 17, { ...inn, a: 'museumwall', b: 'galleryred', open: [D(4)] });
+  k.wall(11, 17, 11, 26, { ...inn, a: 'gallerygreen', b: 'museumwall', open: [D(5)] }); k.wall(23, 17, 23, 26, { ...inn, a: 'museumwall', b: 'galleryblue', open: [D(5)] });
 
   const plinth = (x, z, h = 1, w = 0.6, m = 'marble') => { k.block(x, z, w, w, h, m); k.block(x, z, w + 0.12, w + 0.12, 0.1, m); k.block(x, z, w + 0.08, w + 0.08, 0.05, m, { y: h, solid: false }); return h + 0.05; };
   const on = (id, x, z, h, o = {}, w, m) => { const y = plinth(x, z, h, w, m); k.prop(id, x, z, { y, solid: false, ...o }); };

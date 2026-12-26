@@ -63,8 +63,12 @@ class Sound {
       case 'swing': return this.hiss({ from: 500, to: 1800, dur: 0.22, gain: 0.3, attack: 0.4, ...w });
     }
   }
-  found(me) { this.play('punch', { gain: 0.9 }); this.play('thud', { gain: 0.8, rate: 0.7 }); this.tone({ f: me ? 330 : 520, to: me ? 110 : 780, dur: me ? 0.9 : 0.4, gain: 0.16, type: 'triangle' }); }
+  found(me) { this.boing(); this.play('punch', { gain: 0.6 }); this.play('thud', { gain: 0.8, rate: 0.7 }); this.tone({ f: me ? 330 : 520, to: me ? 110 : 780, dur: me ? 0.9 : 0.4, gain: 0.16, type: 'triangle' }); }
   chalk(gain = 0.14) { this.hiss({ from: 3800, to: 2600, q: 0.8, dur: 0.16, gain, attack: 0.15 }); this.play('click', { gain: gain * 0.6, rate: 1.4 }); }
+  pop(at = null) { this.tone({ f: 240, to: 720, dur: 0.12, gain: 0.22, type: 'triangle', at }); this.hiss({ from: 900, to: 300, dur: 0.12, gain: 0.12, at }); }
+  boing(at = null) { this.tone({ f: 150, to: 420, dur: 0.16, gain: 0.25, type: 'triangle', at }); this.tone({ f: 420, to: 170, dur: 0.45, gain: 0.2, type: 'triangle', at, delay: 0.14, vib: 40 }); }
+  eek(at = null) { this.tone({ f: 620, to: 1240, dur: 0.1, gain: 0.16, type: 'square', at }); this.tone({ f: 1240, to: 1180, dur: 0.22, gain: 0.12, type: 'square', at, delay: 0.09, vib: 30 }); }
+  giggle() { for (let i = 0; i < 4; i++) this.tone({ f: 700 - i * 45, to: 560 - i * 45, dur: 0.1, gain: 0.1, type: 'triangle', delay: i * 0.11 }); }
   tap() { this.play('woodhit', { gain: 0.2, rate: 1.7 }); }
   bell(n = 1) { for (let i = 0; i < n; i++) this.play('bell', { gain: 0.5, rate: 1.2, delay: i * 0.45 }); }
   good() { [523, 659, 784].forEach((f, i) => this.tone({ f, dur: 0.5, gain: 0.1, type: 'triangle', delay: i * 0.09 })); }

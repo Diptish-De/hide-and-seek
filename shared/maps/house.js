@@ -2,7 +2,7 @@ import { Kit, rng } from '../kit.js';
 
 export function house() {
   const k = new Kit('house', {
-    name: 'Number Nine', place: 'A family house at dusk', blurb: 'Two floors, five ways round, and a wardrobe in every wrong place.',
+    name: 'Number Nine', place: 'A family house at dusk', blurb: 'Two floors, a wardrobe in every wrong place, and boxes nobody remembers buying.',
     sky: 'qwantani_dusk_2_puresky', skyPower: 0.5, sun: null, ambience: 'house', flashlight: false, exposure: 1.0, gain: 1.75, dust: true, fog: null,
     bounds: [0, 0, 15, 11], vol: [0.25, 0.25, 14.75, 10.75], top: 5.55, step: 'wood', skyLight: [0.30, 0.40, 0.62],
   });

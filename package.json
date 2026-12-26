@@ -1,6 +1,6 @@
 {
   "name": "hush",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "description": "Hush: multiplayer hide and seek for phone and desktop",
@@ -13,7 +13,10 @@
     "assets:avatars": "node tools/avatars.mjs",
     "assets:props": "node tools/props.mjs",
     "assets:textures": "node tools/textures.mjs",
-    "bake": "node tools/bake.mjs"
+    "bake": "node tools/bake.mjs",
+    "assets:toons": "node tools/toons.mjs",
+    "assets:surfaces": "node tools/surfaces.mjs",
+    "assets:paint": "node tools/paint.mjs"
   },
   "engines": {
     "node": ">=20.19"
@@ -27,7 +30,6 @@
     "ws": "^8.23.4"
   },
   "devDependencies": {
-    "@dgreenheck/ez-tree": "^1.1.0",
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",
     "@gltf-transform/functions": "^4.5.1",

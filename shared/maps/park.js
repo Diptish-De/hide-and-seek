@@ -2,9 +2,9 @@ import { Kit, rng } from '../kit.js';
 
 export function park() {
   const k = new Kit('park', {
-    name: 'Last Light', place: 'A town park at golden hour', blurb: 'Hedges, a maze, a playground, a very suspicious car. The sun is low and shadows give you away.',
-    sky: 'qwantani_sunset_puresky', skyPower: 1, sun: { dir: [-0.7, 0.62, 0.42], color: '#ffc27a', power: 8 }, ambience: 'park', exposure: 0.95, gain: 1.1, outdoor: true, tile: 16,
-    bounds: [0, 0, 56, 46], vol: [-3, -3, 59, 49], top: 4.6, step: 'grass', skyLight: [0.62, 0.62, 0.68], groundLight: [0.35, 0.33, 0.2], outside: 2.6, edge: 6, probe: [1.15, 0.75], fog: { color: '#e9c39a', density: 0.0065 }, grass: true,
+    name: 'Picnic Park', place: 'A town park, sunny', blurb: 'Hedges, a maze, a playground, a very suspicious car. If a bush has feet, look twice.',
+    sky: 'qwantani_sunset_puresky', skyPower: 1, sun: { dir: [-0.7, 0.62, 0.42], color: '#ffe9c4', power: 5.2 }, ambience: 'park', exposure: 0.95, gain: 1.1, outdoor: true, tile: 16,
+    bounds: [0, 0, 56, 46], vol: [-3, -3, 59, 49], top: 4.6, step: 'grass', skyLight: [0.62, 0.62, 0.68], groundLight: [0.35, 0.33, 0.2], outside: 2.6, edge: 6, probe: [1.15, 0.75], fog: { color: '#cfe6ee', density: 0.0065 }, grass: true,
   });
   const R = rng(77);
   k.floor(-30, -30, 86, 76, 0, 'grass', 0.4, { uv: 1 });

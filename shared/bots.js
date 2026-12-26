@@ -26,7 +26,7 @@ export class Bot {
     this.path = this.L.nav.path(this.me, t, cost); this.step = 1; this.gait = gait; this.goal = t; this.stuck = 0; return !!this.path;
   }
   walk(dt) {
-    const p = this.me, S = SPEED[p.role] ?? SPEED.hide; if (!this.path || this.step >= this.path.length) { this.path = null; p.flags &= ~(F.run | F.crouch); if (this.squat) p.flags |= F.crouch; return true; }
+    const p = this.me, S = SPEED[p.role] ?? SPEED.hide; if (!this.path || this.step >= this.path.length) { this.path = null; p.flags &= ~(F.run | F.crouch); if (this.squat) p.flags |= F.crouch | (this.dress ? F.box : 0); p.moving = 0; return true; }
     let w = this.path[this.step], dx = w[0] - p.x, dz = w[2] - p.z, d = Math.hypot(dx, dz);
     while (d < 0.16 && this.step < this.path.length - 1) { w = this.path[++this.step]; dx = w[0] - p.x; dz = w[2] - p.z; d = Math.hypot(dx, dz); }
     if (d < 0.16) { this.path = null; return true; }
@@ -62,7 +62,7 @@ export class Bot {
       if (away) { s += Math.min(D(away, q), 18) * 0.9; if (this.L.sees(away.x, away.y + EYE, away.z, q.x, q.y + 1, q.z)) s -= 6; }
       if (s > bs) { bs = s; best = q; }
     }
-    if (!best) return; this.mode = 'go'; this.want = best.s?.id ?? null; this.target = best; this.squat = false; this.jams = 0;
+    if (!best) return; this.mode = 'go'; this.want = best.s?.id ?? null; this.target = best; this.squat = this.dress = false; this.jams = 0;
     this.goTo(best, 'run', away ? this.fear(away) : null) || (this.mode = 'stay');
   }
   fear(a) { const n = this.L.nav; return (m) => { const d = Math.hypot(n.x[m] - a.x, n.z[m] - a.z); return d < 6 ? (6 - d) * 1.5 : 0; }; }
@@ -97,13 +97,13 @@ export class Bot {
     if (!this.walk(dt)) return;
     if (this.mode === 'stay') { if (go && this.chance(0.004)) this.pickHide(null); return; }
     if (this.want != null) { if (!t || this.td > 5 || !this.chance(0.7)) r.enter(p, this.want); if (p.spot == null && (this.fail = (this.fail || 0) + 1) > 3) { this.fail = 0; this.pickHide(t); return; } if (p.spot != null) { this.want = null; this.mode = 'stay'; } return; }
-    if (this.mode !== 'home') { this.mode = 'stay'; this.squat = true; }
+    if (this.mode !== 'home') { this.mode = 'stay'; this.squat = true; this.dress = this.chance(0.65); }
   }
   homeRun(p) {
     const { r, L } = this; if (r.t < r.baseAt || this.brave < 0.35) return false;
     const d = D(this.r.at(p), L.base); let g = 99; for (const q of r.players.values()) if (q.role === 'seek') g = Math.min(g, D(q, L.base));
     if (p.near < 9 || g < d * 0.75 + 3 || !this.chance(0.2)) return false;
-    this.mode = 'home'; this.want = null; this.squat = false; this.goTo(L.base, 'run'); return true;
+    this.mode = 'home'; this.want = null; this.squat = this.dress = false; this.goTo(L.base, 'run'); return true;
   }
   warned() { if (this.chance(this.skill * 0.75)) this.scare = 2.4; }
 
@@ -119,10 +119,10 @@ export class Bot {
     const { me: p, r, L } = this; let best = null, bd = 99;
     for (const q of r.players.values()) {
       if (q.role !== 'hide' || q.spot != null) continue; const d = D(p, q), c = q.flags & F.crouch, dark = L.def.flashlight ? 0.7 : 1;
-      const far = (q.moving > 0.01 ? 19 : c ? 8 : 13) * dark; if (d > far) { continue; }
+      const box = q.flags & F.box, far = (box ? (q.moving > 0.01 ? 9 : 2.6) : q.moving > 0.01 ? 19 : c ? 8 : 13) * dark; if (d > far) { continue; }
       const a = Math.cos(Math.atan2(q.x - p.x, q.z - p.z) - p.yaw); if (a < 0.5 && d > 1.6) continue;
       if (!L.seesBody(p.x, p.y + EYE, p.z, q, c)) continue;
-      const k = (this.spotted.get(q.id) ?? 0) + 0.2 * (1.6 - d / far) * (0.6 + this.skill); this.spotted.set(q.id, k); if (k < 0.45) { this.look = Math.atan2(q.x - p.x, q.z - p.z); continue; }
+      const k = (this.spotted.get(q.id) ?? 0) + 0.2 * (1.6 - d / far) * (0.6 + this.skill) * (box && !(q.moving > 0.01) ? 0.22 : 1); this.spotted.set(q.id, k); if (k < 0.45) { this.look = Math.atan2(q.x - p.x, q.z - p.z); continue; }
       if (d < bd) { bd = d; best = q; }
     }
     if (best) this.seen = { q: best, t: r.t, x: best.x, y: best.y, z: best.z, d: bd }; else for (const [id, k] of this.spotted) this.spotted.set(id, Math.max(0, k - 0.05));
@@ -133,7 +133,7 @@ export class Bot {
     this.think -= dt; if (this.think <= 0) {
       this.think = 0.16 + r.rand() * 0.08; const q = this.spy();
       if (q) {
-        this.mode = 'chase'; const d = Math.hypot(q.x - p.x, q.z - p.z);
+        r.alarm(p, q); this.mode = 'chase'; const d = Math.hypot(q.x - p.x, q.z - p.z);
         if (d < TAG.range * 0.86) { this.reach = (this.reach ?? 0) + 0.2; p.yaw = Math.atan2(q.x - p.x, q.z - p.z); if (this.reach > 0.3 * (1.7 - this.skill)) { r.swing(p); this.reach = 0; } } else this.reach = 0;
         if (!this.path || Math.hypot(this.goal.x - q.x, this.goal.z - q.z) > 0.8) this.goTo({ x: q.x, y: q.y, z: q.z }, 'run');
       } else if (this.mode === 'chase') {
@@ -141,6 +141,7 @@ export class Bot {
           const s = L.spots.filter((s) => D({ x: s.ox, y: s.y, z: s.oz }, this.seen) < 4.5).sort((a, b) => D({ x: a.ox, y: a.y, z: a.oz }, this.seen) - D({ x: b.ox, y: b.y, z: b.oz }, this.seen)); this.queue = s.slice(0, 2).map((x) => x.id); this.mode = 'idle';
         } else if (!this.path) this.mode = 'idle'; else if (r.t - this.seen.t < 0.8) this.goTo(this.seen.q.role === 'hide' && this.seen.q.spot == null ? this.seen.q : this.seen, 'run');
       } else if (this.noise && this.noise.w > r.t && this.mode !== 'noise') { this.mode = 'noise'; this.goTo(this.noise, 'run'); this.noise.w = 0; } else if (this.pingList.length && this.mode === 'idle') { const n = this.pingList.sort((a, b) => D(p, a) - D(p, b)).shift(); this.mode = 'noise'; this.goTo(n, 'run'); }
+      if (!q && this.mode === 'patrol' && this.chance(0.12)) { const d = r.decoys.find(([, x, y, z]) => Math.hypot(x - p.x, z - p.z) < 1.9 && Math.abs(y - p.y) < 1); if (d) { p.yaw = Math.atan2(d[1] - p.x, d[3] - p.z); r.swing(p); this.wait = 0.7; } } // suspicious box
       if (this.mode === 'patrol' && this.chance(0.004) && r.t - p.listenAt > 22) { this.path = null; this.mode = 'idle'; r.listen(p); this.wait = 1.9; return; }
     }
     if (!this.walk(dt)) return;

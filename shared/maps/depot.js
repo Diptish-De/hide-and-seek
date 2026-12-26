@@ -2,7 +2,7 @@ import { Kit, rng } from '../kit.js';
 
 export function depot() {
   const k = new Kit('depot', {
-    name: 'Bay Fourteen', place: 'A freight depot, 1 am', blurb: 'Pools of light, long shadows. Seekers get a torch. You get a stack of crates and your nerve.',
+    name: 'Bay Fourteen', place: 'A freight depot, 1 am', blurb: 'Crates, containers and rows of barrels. Seekers get a torch. You get to be a barrel.',
     sky: 'qwantani_night_puresky', skyPower: 0.1, sun: null, ambience: 'depot', flashlight: true, exposure: 1.05, gain: 1.3, dust: true,
     bounds: [0, 0, 38, 26], vol: [0.3, 0.3, 37.7, 25.7], top: 6.7, step: 'hard', skyLight: [0.05, 0.07, 0.13], groundLight: [0.02, 0.02, 0.03], probe: [0.62, 0.6], outside: 3,
   });

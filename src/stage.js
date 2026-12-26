@@ -4,7 +4,7 @@ import { Avatar } from './avatar.js';
 import { probeLit } from './light.js';
 import { CAST } from '../shared/rules.js';
 
-export const VIEW = { cam: [7.3, 1.36, 10.35], look: [7.1, 1.12, 5], me: [7.62, 0, 7.75], yaw: -0.18, other: [7.3, 0, 1.15] };
+export const VIEW = { cam: [7.3, 1.36, 10.35], look: [7.1, 0.98, 5], me: [7.62, 0, 8.05], yaw: -0.18, other: [7.3, 0, 1.15] };
 export class Stage {
   constructor(game) { this.g = game; this.on = false; }
   async enter(av) {
@@ -18,7 +18,7 @@ export class Stage {
   refresh() { if (this.on) this.enter(this.av); }
   leave() { this.on = false; this.mine?.dispose(); this.counter?.dispose(); this.mine = this.counter = null; this.g.stage = null; }
   pose(dt) {
-    this.t += dt; const c = this.g.cam, tall = this.g.portrait, w = Math.sin(this.t * 0.13) * 0.16; c.position.set(VIEW.cam[0] + w, VIEW.cam[1] + Math.sin(this.t * 0.21) * 0.03, VIEW.cam[2]); c.lookAt(VIEW.look[0] + w * 0.4 + (tall ? 0.35 : -0.55), VIEW.look[1] - (tall ? 0.5 : 0), VIEW.look[2]); const f = tall ? 62 : 42; if (c.fov !== f) { c.fov = f; c.updateProjectionMatrix(); }
+    this.t += dt; const c = this.g.cam, tall = this.g.portrait, w = Math.sin(this.t * 0.13) * 0.16; c.position.set(VIEW.cam[0] + w, VIEW.cam[1] + Math.sin(this.t * 0.21) * 0.03, VIEW.cam[2]); c.lookAt(VIEW.look[0] + w * 0.4 + (tall ? 0.35 : -0.55), VIEW.look[1] - (tall ? 0.78 : 0), VIEW.look[2]); const f = tall ? 62 : 42; if (c.fov !== f) { c.fov = f; c.updateProjectionMatrix(); }
     this.turn = (this.turn ?? 0) * Math.exp(-dt * 5); if (this.mine) { this.mine.object.rotation.y = VIEW.yaw + this.turn; this.mine.update(dt, {}); } this.counter?.update(dt, { pose: 'count' });
   }
   frame(dt) { if (this.g.stage) this.g.frame(dt); }

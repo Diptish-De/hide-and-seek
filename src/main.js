@@ -1,5 +1,6 @@
 import './style.css';
-import { CAST, PHASE, REVEAL, SEARCH, LISTEN, WHISTLE_COOL, SPOT_NAME, inSpot, SAY, TIME, cleanName } from '../shared/rules.js';
+import './skin.css';
+import { CAST, PHASE, REVEAL, SEARCH, LISTEN, WHISTLE_COOL, SPOT_NAME, DISGUISE, inSpot, SAY, TIME, cleanName } from '../shared/rules.js';
 import { SORRY, UI } from './ui.js';
 import { Game } from './game.js';
 import { Input } from './input.js';
@@ -23,6 +24,7 @@ const tips = new Set(JSON.parse(store.getItem('hush.tips') ?? '[]')), T = (touch
 const TIP = {
   hide: () => T('Walk up to a wardrobe, bed or bush. The door button lights up when you can hide.', 'Walk up to a wardrobe, bed or bush and press E to hide.'),
   inside: () => T('Drag to look out. When footsteps come close, press and hold the breath button.', 'Look out with the mouse. When footsteps come close, hold Space to hold your breath.'),
+  box: () => 'Stand still and you look like scenery. Move and your feet show. Running throws it off.',
   seek: () => T('Gold marks show where a noise came from. Listen picks up breathing nearby.', 'Gold marks show where a noise came from. Press Q to listen for breathing nearby.'),
   home: () => 'Get out and run to the chalk circle where the counting happened. Reach it and you are safe.',
 };
@@ -59,7 +61,7 @@ async function enter(kind, code) {
 }
 function lost(why) { const w = SORRY[why] ?? SORRY.dropped; leave(true); ui.toast(w); }
 function leave(gone) {
-  if (link && !gone) link.close(); link = null; room = null; phase = null; role = null; input.active = false; input.release(); wake?.release?.(); wake = null; ui.closeAll(); game.clear(); game.mode = 'menu'; ui.peek(null); ui.dread(0); ui.show('menu'); $('#still').classList.remove('gone'); if (location.hash) history.replaceState(null, '', location.pathname + location.search); $('#codeform').classList.remove('invite'); $('#codeform label').textContent = 'Have a code?'; $('.tag').textContent = 'Hide. Hold your breath.'; stage.enter(me.av);
+  if (link && !gone) link.close(); link = null; room = null; phase = null; role = null; input.active = false; input.release(); wake?.release?.(); wake = null; ui.closeAll(); game.clear(); game.mode = 'menu'; ui.peek(null); ui.dread(0); ui.show('menu'); $('#still').classList.remove('gone'); if (location.hash) history.replaceState(null, '', location.pathname + location.search); $('#codeform').classList.remove('invite'); $('#codeform label').textContent = 'Have a code?'; $('.tag').textContent = 'Hide. Wear a box. Try not to giggle.'; stage.enter(me.av);
 }
 async function share() {
   const url = `${location.origin}${location.pathname}#${room.code}`, text = `Hide and seek? My room code is ${room.code}.`;
@@ -89,6 +91,7 @@ function finale(m) {
   show.forEach((s, i) => at(REVEAL.after + i * REVEAL.each, () => { const w = m.rows.find((p) => p.id === s.id); if (!w || !game.reveal(s)) return; const k = s.spot == null ? null : game.level.spots[s.spot].kind, where = k ? inSpot(k) : 'out in the open'; sound.noise('whistle', 0.5, null, 0, game.map); ui.call(w.id === id ? 'You' : w.name, k ? `${where[0].toUpperCase()}${where.slice(1)} all along` : 'Hiding in plain sight', 'gold', REVEAL.each * 1000 - 200); }));
   at(REVEAL.after + 0.2 + show.length * REVEAL.each, () => { ui.results(m, id, room, left()); m.won === (role0 === 'seek' ? 'seek' : 'hide') ? sound.good() : sound.bell(1); });
 }
+const dress = () => DISGUISE[game.map.id][2];
 const buzz = (p) => { if (input.touch) try { navigator.vibrate?.(p); } catch { /* not every phone can */ } };
 let role0 = null; // the side you started this round on
 const el = (t, s) => { const n = document.createElement(t); n.textContent = s; return n; };
@@ -128,7 +131,7 @@ function onEvent(m) {
       const p = player(m.id); sound.found(m.id === id); game.shake = m.id === id ? 1 : 0.35; if (m.spot != null) game.world.openSpot(m.spot);
       if (m.id === id) { ui.untoast(); buzz([60, 50, 180]); ui.peek(null); game.sm = null; game.watching = m.by; ui.call('Found', `${nameOf(m.by)} got you${room.cfg.mode === 'infection' ? '. You are about to become a seeker.' : '.'}`, 'red'); } else if (m.by === id) buzz(70), ui.call('Found you', p?.name, 'gold', 1800); if (m.id === id) return; game.caught(m); return ui.feed([el('b', nameOf(m.by)), ' found ', el('b', m.id === id ? 'you' : p?.name ?? '')], 'bad');
     }
-    case 'safe': if (m.id === id) { sound.good(); ui.call('Home safe', '+200', 'gold'); } else sound.bell(1); return ui.feed([el('b', nameOf(m.id)), ' made it home']);
+    case 'safe': if (m.id === id) { sound.good(); ui.call('Home safe', '+200', 'gold'); const b = game.level.base; game.confetti(b.x, b.y, b.z); } else sound.bell(1); return ui.feed([el('b', nameOf(m.id)), ' made it home']);
     case 'spot': return game.world.openSpot(m.spot);
     case 'opened': return game.world.openSpot(m.spot);
     case 'searching': searching = m.spot; searchAt = now(); return;
@@ -139,6 +142,10 @@ function onEvent(m) {
     case 'hush': return ui.call('They are listening', input.touch ? 'Hold your breath' : 'Hold Space', 'red', m.for * 1000);
     case 'listening': sound.listenStart(); return ui.call('Listening…', 'Stand still', '', LISTEN.wait * 1000);
     case 'pings': if (!m.at.length) ui.toast('Not a sound nearby.'); return game.pings(m.at);
+    case 'decoys': return game.decoys(m.at);
+    case 'dud': sound.boing(m); game.dud(m); if (m.by === id) ui.call(`Just a ${dress()}`, '', '', 1100); return;
+    case 'spotted': game.shout(m.id); sound.eek(m.id === id ? null : game.actors.get(m.id)?.pos); if (m.id === id) { game.shake = 0.6; buzz(60); ui.call('They see you!', '', 'red', 1000); } return;
+    case 'fooled': return sound.giggle();
     case 'gasp': sound.noise('gasp', 1, null, 0, game.map); return ui.call('You gasped', 'They may have heard that.', 'red', 1500);
     case 'points': return ui.feed([el('b', `+${m.n}`), ` ${m.why}`]);
     case 'whistled': whistleAt = now(); return sound.noise('whistle', 1, null, 0, game.map);
@@ -166,6 +173,7 @@ input.on = (a, n) => {
   }
   if (a === 'primary') { if (role === 'seek' && phase === PHASE.SEEK) { game.lunge = 1; link.send({ t: 'tag' }); } return; }
   if (a === 'crouch') { game.crouched = !game.crouched; return; }
+  if (a === 'box') { if (role === 'hide' && game.spot == null) { game.boxed = !game.boxed; tip('box', 400); } return; }
   if (a === 'breath' && role === 'hide') return link.send({ t: 'hold', on: true });
   if (a === 'signal') { if (role === 'hide') return link.send({ t: 'whistle' }); if (phase === PHASE.SEEK && now() - listenAt > LISTEN.cool) { listenAt = now(); link.send({ t: 'listen' }); } return; }
   if (a === 'throw' && role === 'hide' && game.spot == null && (game.pebbles ?? 3) > 0) return link.send({ t: 'throw', yaw: game.yaw, pitch: game.pitch });
@@ -185,9 +193,9 @@ function hud(dt) {
   ui.goal(phase === PHASE.HIDE ? (hide ? 'to hide' : 'until you open your eyes') : `${hidersLeft} still hiding${baseOpen && hide ? '. Home is open' : ''}`); if (role === 'hide' && !live) ui.goal('until they come looking');
   const tooSoon = now() - whistleAt < WHISTLE_COOL, listenIn = Math.max(0, game.listenIn ?? 0), torch = game.map.flashlight, pb = game.pebbles ?? 3;
   if (input.touch) $('#pad .stick').hidden = !can() || counting || inside;
-  if (input.touch) ui.pad(!can() || counting ? {} : hide ? { primary: inside ? ['Get out', 'door', ''] : ['Hide', 'door', spot ? 'hot' : 'dead'], breath: live ? ['Hold breath', 'breath', game.held ? 'lit' : ''] : null, crouch: inside ? null : ['Crouch', 'crouch', game.crouched ? 'lit' : ''], throw: inside || !pb ? null : [`Pebble ${pb}`, 'pebble', ''], signal: live ? ['Whistle', 'whistle', tooSoon ? 'dead' : ''] : null, torch: torch && !inside ? ['Torch', 'torch', game.torch ? 'lit' : ''] : null }
+  if (input.touch) ui.pad(!can() || counting ? {} : hide ? { primary: inside ? ['Get out', 'door', ''] : ['Hide', 'door', spot ? 'hot' : 'dead'], breath: live ? ['Hold breath', 'breath', game.held ? 'lit' : ''] : null, box: inside ? null : [dress()[0].toUpperCase() + dress().slice(1), 'box', game.boxed ? 'lit' : ''], crouch: inside ? null : ['Crouch', 'crouch', game.crouched ? 'lit' : ''], throw: inside || !pb ? null : [`Pebble ${pb}`, 'pebble', ''], signal: live ? ['Whistle', 'whistle', tooSoon ? 'dead' : ''] : null, torch: torch && !inside ? ['Torch', 'torch', game.torch ? 'lit' : ''] : null }
     : { primary: prey ? ['Tag', 'hand', 'kill'] : spot && !busy ? ['Search', 'door', 'hot'] : ['Tag', 'hand', ''], signal: [listenIn > 0.5 ? `Listen ${Math.ceil(listenIn)}` : 'Listen', 'listen', listenIn > 0.5 ? 'dead' : ''], crouch: ['Crouch', 'crouch', game.crouched ? 'lit' : ''], torch: torch ? ['Torch', 'torch', game.torch ? 'lit' : ''] : null });
-  else ui.keys(!can() || counting ? [] : hide ? [...(inside ? [] : [['C', game.crouched ? 'Stand up' : 'Crouch'], ['G', `Pebble (${pb})`, !pb]]), ...(live ? [['Q', 'Whistle', tooSoon]] : []), ...(torch && !inside ? [['F', 'Torch']] : [])] : [['Click', 'Tag'], ['Q', listenIn > 0.5 ? `Listen (${Math.ceil(listenIn)})` : 'Listen', listenIn > 0.5], ['C', game.crouched ? 'Stand up' : 'Crouch'], ...(torch ? [['F', 'Torch']] : [])]);
+  else ui.keys(!can() || counting ? [] : hide ? [...(inside ? [] : [['X', game.boxed ? `Lose the ${dress()}` : `Wear a ${dress()}`], ['C', game.crouched ? 'Stand up' : 'Crouch'], ['G', `Pebble (${pb})`, !pb]]), ...(live ? [['Q', 'Whistle', tooSoon]] : []), ...(torch && !inside ? [['F', 'Torch']] : [])] : [['Click', 'Tag'], ['Q', listenIn > 0.5 ? `Listen (${Math.ceil(listenIn)})` : 'Listen', listenIn > 0.5], ['C', game.crouched ? 'Stand up' : 'Crouch'], ...(torch ? [['F', 'Torch']] : [])]);
 }
 
 // ---- loop ----

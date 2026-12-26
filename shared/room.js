@@ -2,7 +2,7 @@
 // and time, and gives it a send(id, message) function.
 import { getMap, MAP_IDS } from './maps/index.js';
 import { Level, RADIUS, STEP, STAND, CROUCH, EYE, EYE_CROUCH } from './level.js';
-import { MAX_PLAYERS, PHASE, TIME, SPEED, BREATH, NOISE, TAG, SEARCH, LISTEN, PEBBLES, WHISTLE_COOL, SAFE_RANGE, POINTS, MODES, SAY, EMOTES, CAST, F, REVEAL, autoSeekers, cleanName, tagOf } from './rules.js';
+import { MAX_PLAYERS, PHASE, TIME, SPEED, BREATH, NOISE, TAG, SEARCH, LISTEN, PEBBLES, WHISTLE_COOL, SAFE_RANGE, POINTS, MODES, SAY, EMOTES, CAST, F, REVEAL, DECOYS, FOOLED, autoSeekers, cleanName, tagOf } from './rules.js';
 import { Bot, BOT_NAMES } from './bots.js';
 
 const levels = new Map();
@@ -15,7 +15,7 @@ export class Room {
   constructor({ code, open = false, send, rand = Math.random, cfg = {} }) {
     this.code = code; this.open = open; this.send = send; this.rand = rand;
     this.t = 0; this.phase = PHASE.LOBBY; this.ends = 0; this.round = 0; this.seq = 0; this.nextId = 1;
-    this.players = new Map(); this.host = null; this.checked = new Map(); this.throws = [];
+    this.players = new Map(); this.host = null; this.checked = new Map(); this.throws = []; this.decoys = [];
     this.cfg = { map: 'house', mode: 'classic', seekers: 0, fill: 6, time: 180, ...cfg };
     this.level = null; this.snapAt = 0; this.empty = 0; this.past = new Map(); // scores of people who left, by tag
   }
@@ -27,7 +27,7 @@ export class Room {
     const p = { id: this.nextId++, name: 'Player', av: 'otis', bot: null, role: 'wait', x: 0, y: 0, z: 0, yaw: 0, pitch: 0, flags: 0, spot: null, breath: 1, holding: false, score: 0, seeks: 0, last: 0, gone: 0, ready: false, ...o };
     this.players.set(p.id, p); this.fresh(p); return p;
   }
-  fresh(p) { Object.assign(p, { spot: null, breath: 1, holding: false, gaspLock: 0, pebbles: PEBBLES, whistleAt: -99, listenAt: -99, swingAt: -99, search: null, stepAt: 0, breathAt: 0, budget: 1, finds: 0, whistles: 0, round: 0, foundAt: null, foundBy: null, safeAt: null, hidIn: null, near: 0, seenBy: new Map(), survived: false, close: null, away: false, turnAt: 0, listenDue: 0 }); }
+  fresh(p) { Object.assign(p, { spot: null, breath: 1, holding: false, gaspLock: 0, pebbles: PEBBLES, whistleAt: -99, listenAt: -99, swingAt: -99, search: null, stepAt: 0, breathAt: 0, budget: 1, finds: 0, whistles: 0, round: 0, foundAt: null, foundBy: null, safeAt: null, hidIn: null, near: 0, seenBy: new Map(), survived: false, close: null, away: false, passed: false, alarms: new Map(), turnAt: 0, listenDue: 0 }); }
 
   /** Returns the player, or a string saying why not. */
   join({ name, av, key }) {
@@ -73,7 +73,7 @@ export class Room {
       players: this.list.map((p) => ({ id: p.id, name: p.name, av: p.av, bot: !!p.bot, role: p.role, score: p.score, tag: p.tag, gone: !!p.gone, ready: p.ready })) };
   }
   announce() { this.all(this.state()); }
-  sync(p) { this.tell(p.id, { t: 'you', id: p.id, ...this.pose(p), pebbles: p.pebbles, spot: p.spot }); for (const [id, until] of this.checked) this.tell(p.id, { t: 'ev', k: 'checked', spot: id, for: until - this.t }); }
+  sync(p) { this.tell(p.id, { t: 'you', id: p.id, ...this.pose(p), pebbles: p.pebbles, spot: p.spot }); for (const [id, until] of this.checked) this.tell(p.id, { t: 'ev', k: 'checked', spot: id, for: until - this.t }); if (this.level && this.phase !== PHASE.LOBBY) this.tell(p.id, { t: 'ev', k: 'decoys', at: this.decoys }); }
   pose(p) { return { x: r2(p.x), y: r2(p.y), z: r2(p.z), yaw: r2(p.yaw) }; }
 
   msg(id, m) {
@@ -119,7 +119,7 @@ export class Room {
     this.passHost(); this.fillBots();
     if (this.players.size < 2) { this.cfg.fill = Math.max(this.cfg.fill, 4); this.fillBots(); }
     const changed = this.level?.id !== this.cfg.map; this.level = levelOf(this.cfg.map); this.level.nav; this.round++;
-    this.checked.clear(); this.throws.length = 0;
+    this.checked.clear(); this.throws.length = 0; this.scatter();
     const n = this.players.size, k = Math.min(n - 1, this.cfg.seekers || autoSeekers(n));
     const order = this.list.map((p) => ({ p, w: p.seeks + this.rand() * 0.9 })).sort((a, b) => a.w - b.w).map((o) => o.p);
     order.forEach((p, i) => { this.fresh(p); p.role = i < k ? 'seek' : 'hide'; if (i < k) p.seeks++; p.wasSeek = i < k; p.ready = !!p.bot; });
@@ -128,6 +128,15 @@ export class Room {
     order.filter((p) => p.role === 'hide').forEach((p, i) => this.place(p, i));
     this.go(PHASE.LOAD, changed ? TIME.load : 6);
     this.list.forEach((p) => this.sync(p));
+  }
+  /** Empty boxes, bins or bushes around the place, so a real one is not alone. */
+  scatter() {
+    const { level: L } = this, n = L.nav, out = (this.decoys = []);
+    for (let i = 0; i < 600 && out.length < DECOYS; i++) {
+      const k = (this.rand() * n.n) | 0, x = n.x[k], y = n.y[k], z = n.z[k]; if (n.links[k].length > 6 || Math.hypot(x - L.base.x, z - L.base.z) < 4) continue;
+      if (out.some((d) => Math.hypot(d[1] - x, d[3] - z) < 4 && Math.abs(d[2] - y) < 1.5) || L.spots.some((s) => Math.hypot(s.ox - x, s.oz - z) < 0.9 && Math.abs(s.y - y) < 1.5)) continue;
+      out.push([out.length + 1, r2(x), r2(y), r2(z), r2(this.rand() * 6.28)]);
+    }
   }
   place(p, i) { const s = this.level.spawns[i % this.level.spawns.length]; Object.assign(p, { x: s.x, y: s.y, z: s.z, yaw: s.yaw, pitch: 0 }); }
   go(phase, secs) {
@@ -155,8 +164,8 @@ export class Room {
     const L = this.level; let [x, y, z] = Array.isArray(m.p) ? m.p : [];
     if (![x, y, z].every(Number.isFinite)) return;
     p.yaw = num(m.yaw, -99, 99); p.pitch = num(m.pitch, -1.5, 1.5);
-    const crouch = !!(m.f & F.crouch), run = !!(m.f & F.run) && !crouch;
-    p.flags = (crouch ? F.crouch : 0) | (run ? F.run : 0) | (m.f & F.torch);
+    const box = p.role === 'hide' && !!(m.f & F.box), crouch = box || !!(m.f & F.crouch), run = !!(m.f & F.run) && !crouch;
+    p.flags = (crouch ? F.crouch : 0) | (run ? F.run : 0) | (box ? F.box : m.f & F.torch);
     const d = Math.hypot(x - p.x, z - p.z);
     if (d < 0.002 && Math.abs(y - p.y) < 0.01) { p.moving = 0; return; }
     const g = L.ground(x, z, Math.max(y, p.y) + STEP + 0.05);
@@ -205,7 +214,7 @@ export class Room {
     if (p.role !== 'hide' || p.spot != null) return;
     const s = this.spotFor(p, id, 2.2); if (!s) return;
     if (this.list.some((q) => q.spot === id)) return this.tell(p.id, { t: 'ev', k: 'full' });
-    this.noise({ x: s.x, y: s.y, z: s.z }, 'door', NOISE.door, { spot: id }); p.spot = id; p.hidIn = s.kind; p.spotAt = this.t; p.x = s.ox; p.z = s.oz;
+    this.noise({ x: s.x, y: s.y, z: s.z }, 'door', NOISE.door, { spot: id }); p.spot = id; p.hidIn = s.kind; p.flags &= ~F.box; p.spotAt = this.t; p.x = s.ox; p.z = s.oz;
     const g = this.level.ground(s.ox, s.oz, s.y + STEP); if (g > -10) p.y = g;
     this.tell(p.id, { t: 'spot', id }); this.all({ t: 'ev', k: 'spot', spot: id }, (q) => q !== p);
   }
@@ -257,14 +266,16 @@ export class Room {
       if (d > 0.5 && (dx * fx + dz * fz) / d < TAG.cone) continue;
       if (!this.level.seesBody(ex, ey, ez, q, q.flags & F.crouch)) continue; if (d < bd) { bd = d; best = q; }
     }
+    let dud = -1; if (!best) this.decoys.forEach(([, x, y, z], i) => { const dx = x - ex, dz = z - ez, d = Math.hypot(dx, dz); if (d < Math.min(bd, TAG.range) && Math.abs(y - p.y) < 1.5 && (d < 0.5 || (dx * fx + dz * fz) / d > TAG.cone) && this.level.sees(ex, ey, ez, x, y + 0.6, z)) { bd = d; dud = i; } });
+    if (dud >= 0) { const [id, x, y, z] = this.decoys.splice(dud, 1)[0]; this.all({ t: 'ev', k: 'dud', id, x, y, z, by: p.id }); }
     this.all({ t: 'ev', k: 'swing', id: p.id }, (q) => this.canSee(q, p)); if (best) this.found(p, best); else this.noise(p, 'swing', NOISE.swing);
   }
   found(p, q) {
     if (q.role !== 'hide') return; const first = !this.list.some((h) => h.foundAt != null);
-    q.foundAt = this.t; q.foundBy = p.id; const spot = q.spot, a = this.at(q);
+    q.foundAt = this.t; q.foundBy = p.id; const boxed = !!(q.flags & F.box); q.flags &= ~F.box; if (boxed) q.hidIn = 'disguise'; const spot = q.spot, a = this.at(q);
     p.finds++; this.give(p, POINTS.find + (first ? POINTS.first : 0), first ? 'First find' : 'Found');
     if (spot != null) this.exit(q, true); q.role = 'out'; q.holding = false;
-    this.all({ t: 'ev', k: 'found', id: q.id, by: p.id, spot, x: r2(a.x), y: r2(a.y), z: r2(a.z) });
+    this.all({ t: 'ev', k: 'found', id: q.id, by: p.id, box: boxed ? 1 : 0, spot, x: r2(a.x), y: r2(a.y), z: r2(a.z) });
     if (this.cfg.mode === 'infection') { q.turnAt = this.t + 3.5; }
     this.announce(); this.checkEnd();
   }
@@ -276,6 +287,11 @@ export class Room {
     p.listenDue = 0; const out = [], j = () => (this.rand() - 0.5) * 2 * LISTEN.jitter;
     for (const q of this.list) if (q.role === 'hide' && !(q.holding && q.breath > 0)) { const a = this.at(q); if (Math.hypot(a.x - p.x, (a.y - p.y) * 1.3, a.z - p.z) < LISTEN.range) out.push([r2(a.x + j()), r2(a.y + 1), r2(a.z + j())]); }
     if (p.bot) p.bot.pinged(out); else this.tell(p.id, { t: 'ev', k: 'pings', at: out });
+  }
+  /** A seeker has just laid eyes on someone: tell the hider, so they can panic. */
+  alarm(s, h) {
+    if (this.phase !== PHASE.SEEK || h.role !== 'hide' || h.spot != null || (h.flags & F.box && !(h.moving > 0.01))) return; const last = h.alarms.get(s.id) ?? -99; h.alarms.set(s.id, this.t);
+    if (this.t - last > 5) this.all({ t: 'ev', k: 'spotted', id: h.id, by: s.id }, (q) => q === h || q === s || q.role === 'out');
   }
   give(p, n, why) { p.score += n; p.round += n; this.tell(p.id, { t: 'ev', k: 'points', n, why }); }
   nearestSeeker(p) { const a = this.at(p); let d = 99; for (const q of this.players.values()) if (q.role === 'seek') d = Math.min(d, Math.hypot(q.x - a.x, (q.y - a.y) * 1.8, q.z - a.z)); return d; }
@@ -304,6 +320,7 @@ export class Room {
       if (!seek) continue;
       p.near = this.nearestSeeker(p);
       if (!p.holding && p.near < BREATH.heard && t > p.breathAt) { p.breathAt = t + 1.5 + this.rand() * 0.5; this.noise(p, 'breath', NOISE.breath); }
+      if (p.near < FOOLED.near && p.flags & F.box && !(p.moving > 0.01)) p.passed = true; else if (!(p.flags & F.box)) p.passed = false; else if (p.passed && p.near > FOOLED.gone) { p.passed = false; this.give(p, POINTS.fooled, 'Fooled them'); this.tell(p.id, { t: 'ev', k: 'fooled' }); }
       p.tick1 = (p.tick1 ?? 0) + dt; if (p.tick1 >= 1) { p.tick1 -= 1; p.score += POINTS.second; p.round += POINTS.second; }
       const b = this.level.base, d = Math.hypot(p.x - b.x, p.z - b.z); if (d > 6) p.away = true;
       if (t > this.baseAt && p.spot == null) { if (p.away && d < SAFE_RANGE && Math.abs(p.y - b.y) < 1.2) this.home(p); }
@@ -322,10 +339,10 @@ export class Room {
     if (this.t < this.snapAt) return; this.snapAt = this.t + 1 / 15 - 0.004;
     const rows = new Map();
     const count = this.phase === PHASE.HIDE || this.phase === PHASE.LOAD;
-    for (const p of this.players.values()) { if (p.role === 'wait') continue; const a = p.spot != null ? this.at(p) : p; rows.set(p.id, [p.id, r2(a.x), r2(a.y), r2(a.z), r2(p.yaw), r2(p.pitch), (p.flags & 7) | (p.role === 'seek' ? F.seek : 0) | (p.spot != null ? F.spot : 0) | (p.holding ? F.hold : 0) | (count && p.role === 'seek' ? F.count : 0), p.spot ?? -1]); }
+    for (const p of this.players.values()) { if (p.role === 'wait') continue; const a = p.spot != null ? this.at(p) : p; rows.set(p.id, [p.id, r2(a.x), r2(a.y), r2(a.z), r2(p.yaw), r2(p.pitch), (p.flags & (7 | F.box)) | (p.role === 'seek' ? F.seek : 0) | (p.spot != null ? F.spot : 0) | (p.holding ? F.hold : 0) | (count && p.role === 'seek' ? F.count : 0), p.spot ?? -1]); }
     for (const q of this.players.values()) {
       if (q.bot || q.gone) continue; const out = [];
-      for (const p of this.players.values()) if (p !== q && rows.has(p.id) && !((p.role === 'out' || p.role === 'safe') && this.phase !== PHASE.END) && this.canSee(q, p)) out.push(rows.get(p.id));
+      for (const p of this.players.values()) if (p !== q && rows.has(p.id) && !((p.role === 'out' || p.role === 'safe') && this.phase !== PHASE.END) && this.canSee(q, p)) { out.push(rows.get(p.id)); if (q.role === 'seek' && p.role === 'hide') { const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz); if (d < 14 && (dx * Math.sin(q.yaw) + dz * Math.cos(q.yaw)) / (d || 1) > 0.7) this.alarm(q, p); } }
       this.send(q.id, { t: 's', T: r2(this.t), l: r2(this.ends - this.t), p: out, m: [r2(q.breath), q.holding ? 1 : 0, r2(Math.min(99, q.near || 99)), r2(Math.max(0, LISTEN.cool - (this.t - q.listenAt)))], n: this.list.filter((p) => p.role === 'hide').length });
     }
   }
