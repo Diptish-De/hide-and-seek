@@ -35,3 +35,10 @@ export const loadBin = (path) => once(path, async () => {
   return r.arrayBuffer();
 });
 export const loadJson = (path) => once(path, async () => (await fetch(base + path)).json());
+/** Frees models the next map does not use, so a phone survives an evening of changing scenes. */
+export function releaseProps(keep) {
+  for (const [key, job] of cache) {
+    const m = /^props\/(.+)\.glb$/.exec(key); if (!m || keep.has(m[1])) continue; cache.delete(key);
+    job.then((g) => g.scene.traverse((o) => { if (!o.isMesh) return; o.geometry.dispose(); for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) o.material[k]?.dispose(); o.material.dispose(); })).catch(() => {});
+  }
+}

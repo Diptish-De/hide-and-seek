@@ -12,6 +12,8 @@ const FACES = [ // name, normal, corner order (counter-clockwise from outside)
   ['pz', [0, 0, 1], [[-1, 0, 1], [1, 0, 1], [1, 1, 1], [-1, 1, 1]]], ['nz', [0, 0, -1], [[1, 0, -1], [-1, 0, -1], [-1, 1, -1], [1, 1, -1]]],
 ];
 
+const uTime = { value: 0 }; // shared, because models outlive the world that first used them
+
 export class World {
   constructor(renderer, map, quality) {
     this.renderer = renderer; this.map = map; this.q = quality;
@@ -107,7 +109,7 @@ export class World {
   }
 
   sway(mat, id) {
-    const t = (this.uTime ??= { value: 0 }), k = /^(oak|ash|pine|aspen)/.test(id) ? 0.05 : 0.02;
+    const t = (this.uTime = uTime), k = /^(oak|ash|pine|aspen)/.test(id) ? 0.05 : 0.02;
     const f = (s) => { s.uniforms.uT = t; s.vertexShader = 'uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n#ifdef USE_INSTANCING\n vec3 ip = instanceMatrix[3].xyz;\n#else\n vec3 ip = vec3(0.);\n#endif\n float sw = sin(uT * 1.3 + ip.x + position.x * 1.7 + position.z) + 0.5 * sin(uT * 2.9 + ip.z + position.y * 2.);\n transformed.xz += sw * ${k.toFixed(3)} * vec2(1., .6);`); };
     const g = f; const h = (x) => { g(x); x.fragmentShader = x.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directSpecular *= 0.12; reflectedLight.indirectSpecular *= 0.12;'); }; h.key = `sway${k}`; mat.userData.sway = h;
   }

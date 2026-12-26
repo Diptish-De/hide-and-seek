@@ -57,7 +57,7 @@ export class Room {
     while (bots.length > want) this.players.delete(bots.pop().id);
     while (bots.length < want) {
       const used = new Set(this.list.map((p) => p.av)), av = this.pick(CAST.filter((c) => !used.has(c)).concat(used.size >= CAST.length ? CAST : []));
-      const p = this.add({ name: this.unique(this.pick(BOT_NAMES)), av }); p.bot = new Bot(this, p); p.ready = true; bots.push(p);
+      const p = this.add({ name: this.unique(this.pick(BOT_NAMES.filter((n) => !this.list.some((p) => p.name === n)))), av }); p.bot = new Bot(this, p); p.ready = true; bots.push(p);
     }
   }
 
@@ -288,7 +288,7 @@ export class Room {
     for (let i = this.throws.length - 1; i >= 0; i--) { const w = this.throws[i]; if (w.at <= t) { this.throws.splice(i, 1); this.noise({ x: w.x, y: w.y, z: w.z }, 'pebble', NOISE.pebble * w.v); } }
     const seek = phase === PHASE.SEEK;
     for (const p of this.players.values()) {
-      const S = SPEED[p.role] ?? SPEED.hide; p.budget = Math.min(1.4, p.budget + S[p.flags & F.crouch ? 'crouch' : p.flags & F.run ? 'run' : 'walk'] * 1.18 * dt);
+      const S = SPEED[p.role] ?? SPEED.hide; p.budget = Math.min(2.6, p.budget + S[p.flags & F.crouch ? 'crouch' : p.flags & F.run ? 'run' : 'walk'] * 1.18 * dt);
       if (p.bot) p.bot.tick(dt);
       if (p.turnAt && t > p.turnAt) { p.turnAt = 0; p.role = 'seek'; const b = this.level.base; Object.assign(p, { x: b.x, y: b.y, z: b.z, yaw: b.yaw }); this.sync(p); this.announce(); p.bot?.phase(PHASE.SEEK); }
       if (p.search && t >= p.search.until) this.finishSearch(p);
