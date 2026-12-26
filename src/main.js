@@ -41,7 +41,7 @@ function command(what, a, b) {
   }
 }
 ui.settings({ vol: sound.volume, sens: input.sens, quality: game.qname });
-addEventListener('pointerdown', () => sound.unlock(), { passive: true }); addEventListener('keydown', () => sound.unlock());
+addEventListener('pointerdown', () => sound.unlock(), { passive: true }); addEventListener('keydown', () => sound.unlock()); for (const e of ['touchend', 'click']) addEventListener(e, () => sound.unlock(), { passive: true }); // iPhones only allow sound once a finger lifts
 
 async function enter(kind, code) {
   if (link || enter.busy) return; me.name = cleanName($('#name').value) || me.name; enter.busy = true; ui.busy(true); const slow = setTimeout(() => ui.toast('Still connecting…'), 2500);
@@ -68,8 +68,8 @@ function hear(m) {
     case 'ev': return game.level && onEvent(m);
     case 'say': { const p = player(m.id); if (!p) return; sound.tap(); if (ui.screen === 'lobby') return ui.bubble(m.id, m.k); return ui.feed([el('b', p.id === id ? 'You' : p.name), `: ${SAY[m.k]}`]); }
     case 'result': ui.closeAll(); input.active = false; input.release(); setTimeout(() => { if (room?.phase === PHASE.END) { ui.results(m, id, room); m.won === (role0 === 'seek' ? 'seek' : 'hide') ? sound.good() : sound.bell(1); } }, 1500); ui.call(m.away ? 'Time!' : 'All found', '', '', 1500); return;
-    case 'kicked': link.closed = true; return lost('kicked');
-    case 'link': return ui.toast(m.up ? 'Back in the room.' : 'Connection lost. Trying to get back…');
+    case 'kicked': link.close(); return lost('kicked');
+    case 'link': return ui.toast(m.up ? { hosting: 'The room maker left, so your device runs the room now. Keep this page open.', moved: 'The room maker left. The room carries on, scores and all.', followed: 'The room carried on without you. You are back in it.' }[m.how] ?? 'Back in the room.' : m.how === 'moving' ? 'Lost the room maker. Keeping the room going…' : 'Connection lost. Trying to get back…');
   }
 }
 let role0 = null; // the side you started this round on
@@ -184,7 +184,7 @@ game.on = (w) => { if (w === 'lostgl') { ui.toast('The picture was lost. Reloadi
 document.addEventListener('visibilitychange', async () => { if (!document.hidden && link && ui.screen === 'play') try { wake = await navigator.wakeLock?.request('screen'); } catch { /* optional */ } });
 addEventListener('pagehide', () => link?.close());
 
-const code = location.hash.slice(1).toUpperCase(); hasServer();
+const code = location.hash.slice(1).toUpperCase(); hasServer().then((up) => { if (!up) document.head.append(Object.assign(document.createElement('link'), { rel: 'preconnect', href: 'https://0.peerjs.com', crossOrigin: '' })); }); // a first connection can be slow, so open it while they read the menu
 if (/^[A-Z0-9]{4}$/.test(code)) { $('#code').value = code; $('#code').closest('form').classList.add('invite'); $('#codeform label').textContent = 'Your invite'; $('.tag').textContent = `You are invited to room ${code}. Check your name, then press Join.`; }
 stage.enter(me.av);
 if (q.has('debug')) Object.assign(window, { game, ui, input, sound, stage, hush: { get link() { return link; }, get room() { return room; }, get role() { return role; }, get id() { return id; } } });

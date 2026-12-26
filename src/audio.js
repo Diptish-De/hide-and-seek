@@ -10,6 +10,7 @@ class Sound {
   async unlock() {
     if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume(); return; }
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* newer iPhones: play even when the ring switch is off */ }
     const c = (this.ctx = new C({ latencyHint: 'interactive' }));
     this.master = c.createGain(); this.master.gain.value = this.volume; const lim = c.createDynamicsCompressor(); lim.threshold.value = -10; lim.ratio.value = 8; this.master.connect(lim).connect(c.destination);
     this.wet = c.createConvolver(); this.wetGain = c.createGain(); this.wetGain.gain.value = 0.25; this.wet.connect(this.wetGain).connect(this.master); this.room(1.1, 0.25);
