@@ -40,12 +40,14 @@ export class Hub {
     let room = null, me = null, tokens = BURST, at = performance.now();
     this.socks.add(ws); ws.on('pong', () => { ws.dead = false; }); ws.on('error', () => {});
     const hello = setTimeout(() => { if (!me) ws.close(); }, 10000);
-    ws.on('message', (raw) => {
+    const guard = (f) => (...a) => { try { f(...a); } catch (e) { console.error('connection', e); ws.terminate(); } }; // one bad client must never take the server down
+    ws.on('message', guard((raw) => {
       const now = performance.now(); tokens = Math.min(BURST, tokens + ((now - at) / 1000) * RATE); at = now; if (--tokens < 0) { if (tokens < -200) ws.terminate(); return; }
       ws.dead = false; let m; try { m = JSON.parse(raw); } catch { return; } if (!m || typeof m !== 'object') return;
       if (me) { try { room.msg(me.id, m); } catch (e) { console.error('message', e); } return; }
       if (m.t !== 'join') return; const no = (why) => { ws.send(JSON.stringify({ t: 'sorry', why })); };
       if (m.v !== PROTOCOL) return no('version');
+      if (m.code != null && typeof m.code !== 'string') return no('nocode');
       const r = this.find(m); if (!r) return no('busy'); if (r === 'nocode') return no('nocode');
       const key = typeof m.key === 'string' && m.key.length >= 8 && m.key.length < 64 ? m.key : undefined;
       const old = key && r.list.find((p) => p.key === key); if (old) { const s = r.socks.get(old.id); r.socks.delete(old.id); s?.close(); }
@@ -54,7 +56,7 @@ export class Hub {
       const p = r.join({ name: m.name, av: m.av, key }); if (typeof p === 'string') { r.socks.delete(id0); return no(p); }
       if (p.id !== id0) { r.socks.delete(id0); r.socks.set(p.id, ws); }
       room = r; me = p; clearTimeout(hello);
-    });
-    ws.on('close', () => { clearTimeout(hello); this.socks.delete(ws); if (me && room.socks.get(me.id) === ws) { room.socks.delete(me.id); room.drop(me.id); } });
+    }));
+    ws.on('close', guard(() => { clearTimeout(hello); this.socks.delete(ws); if (me && room.socks.get(me.id) === ws) { room.socks.delete(me.id); room.drop(me.id); } }));
   }
 }

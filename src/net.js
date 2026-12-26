@@ -61,7 +61,7 @@ class Host extends Link {
         const now = performance.now(); tokens = Math.min(90, tokens + ((now - at) / 1000) * 45); at = now; if (--tokens < 0 || !m || typeof m !== 'object') return;
         if (me) return this.room.msg(me.id, m); if (m.t !== 'join') return;
         const no = (why) => { c.send({ t: 'sorry', why }); setTimeout(() => c.close(), 400); }; if (m.v !== PROTOCOL) return no('version');
-        const key = typeof m.key === 'string' ? m.key.slice(0, 64) : undefined, old = key && this.room.list.find((p) => p.key === key), id = old ? old.id : this.room.nextId; if (old?.id === this.me) return no('self');
+        const key = typeof m.key === 'string' && m.key.length >= 8 && m.key.length < 64 ? m.key : undefined, old = key && this.room.list.find((p) => p.key === key), id = old ? old.id : this.room.nextId; if (old?.id === this.me) return no('self');
         this.conns.set(id, c); c.send({ t: 'joined', code: this.code, id, open: this.room.open }); const p = this.room.join({ name: m.name, av: m.av, key }); if (typeof p === 'string') { this.conns.delete(id); return no(p); } me = p;
       });
       const bye = () => { if (me && this.conns.get(me.id) === c) { this.conns.delete(me.id); this.room.drop(me.id); me = null; } }; c.on('close', bye); c.on('error', bye);

@@ -15,7 +15,7 @@
     "bake": "node tools/bake.mjs"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=20.19"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^6.0.0",

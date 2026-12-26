@@ -29,7 +29,7 @@ export const autoSeekers = (n) => (n > 6 ? 2 : 1);
 
 const BAD = /f+u+c+k|sh[i1]t|n[i1]gg|f[a4]gg|c+u+n+t|b[i1]tch|r[a4]pe|h[i1]tler|p[o0]rn|wh[o0]re|sl[u]t|k[i1]ke|ch[o0]d/i;
 export function cleanName(s) {
-  s = String(s ?? '').normalize('NFKC').replace(/[\p{C}<>&"'`]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14).trim();
+  s = (typeof s === 'string' ? s.slice(0, 200) : '').normalize('NFKC').replace(/[\p{C}<>&"'`]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14).trim();
   return !s || BAD.test(s.replace(/[^a-z0-9]/gi, '')) ? '' : s;
 }
 export const makeCode = (r = Math.random) => Array.from({ length: 4 }, () => 'BCDFGHJKLMNPQRSTVWXZ'[(r() * 20) | 0]).join(''); // no vowels, so no words

@@ -74,7 +74,7 @@ export class Room {
   pose(p) { return { x: r2(p.x), y: r2(p.y), z: r2(p.z), yaw: r2(p.yaw) }; }
 
   msg(id, m) {
-    const p = this.players.get(id); if (!p || !m || typeof m !== 'object') return;
+    const p = this.players.get(id); if (!p || !m || typeof m !== 'object' || Object.values(m).some((v) => v && typeof v === 'object' && !(m.t === 'mv' && Array.isArray(v)))) return; // every field is a plain value
     const play = this.phase === PHASE.HIDE || this.phase === PHASE.SEEK, active = play && (p.role === 'hide' || (p.role === 'seek' && this.phase === PHASE.SEEK));
     switch (m.t) {
       case 'mv': return active && !p.spotLock ? this.moved(p, m) : undefined;
