@@ -36,6 +36,7 @@ export class Room {
     if (this.humans.length >= MAX_PLAYERS) return 'full';
     const p = this.add({ name: this.unique(cleanName(name) || `${this.pick(NICK)} ${this.pick(NOUN)}`), av: CAST.includes(av) ? av : this.pick(CAST), key });
     if (!this.host) this.host = p.id;
+    const twin = this.phase === PHASE.LOBBY && this.list.find((b) => b.bot && b.av === p.av); if (twin) { const free = CAST.filter((c) => !this.list.some((x) => x.av === c)); if (free.length) twin.av = this.pick(free); } // people look like nobody else
     if (this.phase === PHASE.LOBBY) { this.fillBots(); if (this.open && !this.ends) this.ends = this.t + TIME.quick; } else if (this.phase === PHASE.LOAD || this.phase === PHASE.HIDE) {
       const b = this.list.find((q) => q.bot && q.role === 'hide'); if (b && this.players.size > Math.max(this.cfg.fill, 2)) this.players.delete(b.id);
       if (this.players.size <= MAX_PLAYERS) { p.role = 'hide'; this.place(p, this.round + p.id); }

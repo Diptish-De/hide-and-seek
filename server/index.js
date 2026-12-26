@@ -47,7 +47,7 @@ server.on('request', (req, res) => {
 });
 
 const wss = new WebSocketServer({ noServer: true, maxPayload: 2048 });
-server.on('upgrade', (req, sock, head) => { if (new URL(req.url, 'http://x').pathname === '/play') wss.handleUpgrade(req, sock, head, (ws) => hub.connect(ws)); else if (!DEV) sock.destroy(); });
+server.on('upgrade', (req, sock, head) => { sock.on('error', () => sock.destroy()); if (req.url.split('?')[0] === '/play') wss.handleUpgrade(req, sock, head, (ws) => hub.connect(ws)); else if (!DEV) sock.destroy(); });
 server.listen(PORT, () => {
   const lan = Object.values(os.networkInterfaces()).flat().filter((i) => i.family === 'IPv4' && !i.internal).map((i) => `http://${i.address}:${PORT}`);
   console.log(`Hush is up: http://localhost:${PORT}${lan.length ? `\nOn your network: ${lan.join('  ')}` : ''}`);

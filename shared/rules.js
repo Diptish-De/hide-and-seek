@@ -19,6 +19,9 @@ export const MODES = {
 };
 export const SAY = ['Over here', 'They are close', 'Hold your breath', 'Run!', 'Good hiding', 'Nice find', 'One more round?', 'Ha!', 'Sorry!', 'Ready'];
 export const EMOTES = ['wave', 'clap', 'cheer', 'scratch', 'sad'];
+const WHERE = { bed: 'under', table: 'under', desk: 'under', car: 'under', curtain: 'behind' };
+/** "under the bed", "in the wardrobe" */
+export const inSpot = (kind) => `${WHERE[kind] ?? 'in'} the ${SPOT_NAME[kind] ?? kind}`;
 export const SPOT_NAME = { wardrobe: 'wardrobe', locker: 'locker', cupboard: 'cupboard', curtain: 'curtain', bed: 'bed', table: 'table', desk: 'desk', bush: 'bush', chest: 'chest', shower: 'shower', car: 'car cover', tube: 'tunnel', crate: 'crate', barrel: 'barrel', container: 'container' };
 export const CAST = ['otis', 'tracky', 'denim', 'argyle', 'blue', 'beanie', 'pinky', 'riot', 'ginger', 'rose', 'hivis', 'wellies'];
 export const F = { crouch: 1, run: 2, torch: 4, hold: 8, seek: 16, spot: 32, count: 64, air: 128 };

@@ -45,6 +45,7 @@ class Actor {
     const v = dt > 0 ? Math.hypot(this.pos.x - ox, this.pos.z - oz) / dt : 0; this.speed = damp(this.speed, Math.min(v, 7), 12, dt); this.pose(dt, v > 0.3 ? Math.atan2(this.pos.x - ox, this.pos.z - oz) : null);
   }
   pose(dt, heading) {
+    if (this.avatar && this.info.id !== this.g.me) { const c = this.g.cam.position; this.avatar.object.visible = Math.hypot(c.x - this.pos.x, c.z - this.pos.z) > 0.46 || Math.abs(c.y - this.pos.y - 1.1) > 1; } // never show the inside of a head
     if (this.label) { this.label.visible = !(this.g.role === 'seek' && this.info.role === 'hide'); this.label.position.y = this.flags & F.crouch ? 1.42 : 1.98; }
     this.root.position.copy(this.pos); const count = this.flags & F.count, a = this.avatar;
     this.body ??= this.yaw; const face = heading == null ? this.yaw : Math.abs(angle(this.yaw, heading)) > 2 ? heading + Math.PI : heading; this.body += angle(this.body, count ? this.yaw : face) * Math.min(1, dt * 10);

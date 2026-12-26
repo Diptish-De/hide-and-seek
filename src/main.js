@@ -1,5 +1,5 @@
 import './style.css';
-import { CAST, PHASE, SEARCH, LISTEN, WHISTLE_COOL, SPOT_NAME, SAY, TIME, cleanName } from '../shared/rules.js';
+import { CAST, PHASE, SEARCH, LISTEN, WHISTLE_COOL, SPOT_NAME, inSpot, SAY, TIME, cleanName } from '../shared/rules.js';
 import { SORRY, UI } from './ui.js';
 import { Game } from './game.js';
 import { Input } from './input.js';
@@ -159,17 +159,17 @@ input.off = (a) => { if (a === 'breath' && link && role === 'hide') link.send({ 
 function hud(dt) {
   const seek = role === 'seek', hide = role === 'hide', live = phase === PHASE.SEEK, L = left(); ui.clock(L, live && L < 30); const counting = seek && phase === PHASE.HIDE;
   if (counting) { const n = Math.min(30, Math.floor(TIME.hide - L)); if (n > (hud.n ?? -1)) sound.chalk(0.1); hud.n = n; ui.tally(n, 'Counting'); } else if (hud.n != null) { hud.n = null; ui.tally(-1); }
-  const inSpot = game.spot != null, spot = can() ? game.aim() : null, busy = spot && checked.get(spot.id) > now(), prey = live ? game.reach() : null, nm = (s) => SPOT_NAME[s.kind] ?? s.kind;
-  ui.prompt(hide && inSpot ? (input.touch ? null : 'Get out') : !spot ? null : hide ? `Hide in the ${nm(spot)}`.replace('in the bed', 'under the bed').replace('in the table', 'under the table').replace('in the desk', 'under the desk').replace('in the curtain', 'behind the curtain').replace('in the car cover', 'under the car cover') : busy ? null : `Search the ${nm(spot)}`);
-  ui.dot(seek && live ? (prey ? 'hot' : spot && !busy ? 'warm' : '') : hide && !inSpot ? (spot ? 'warm' : '') : null); ui.ring(searching != null ? Math.min(1, (now() - searchAt) / SEARCH.time) : 0); if (searching != null && now() - searchAt > SEARCH.time + 1) searching = null;
-  const near = game.near ?? 99, h = hide && live ? sound.heart(dt, near) : 0; ui.dread((hide && live ? Math.max(0, 1 - near / 9) * 0.35 + h * 0.4 : 0)); ui.breath(hide && live, game.breath ?? 1, game.held, near); ui.wind(can() && !inSpot ? game.run ?? 1 : 1);
+  const inside = game.spot != null, spot = can() ? game.aim() : null, busy = spot && checked.get(spot.id) > now(), prey = live ? game.reach() : null, nm = (s) => SPOT_NAME[s.kind] ?? s.kind;
+  ui.prompt(hide && inside ? (input.touch ? null : 'Get out') : !spot ? null : hide ? `Hide ${inSpot(spot.kind)}` : busy ? null : `Search the ${nm(spot)}`);
+  ui.dot(seek && live ? (prey ? 'hot' : spot && !busy ? 'warm' : '') : hide && !inside ? (spot ? 'warm' : '') : null); ui.ring(searching != null ? Math.min(1, (now() - searchAt) / SEARCH.time) : 0); if (searching != null && now() - searchAt > SEARCH.time + 1) searching = null;
+  const near = game.near ?? 99, h = hide && live ? sound.heart(dt, near) : 0; ui.dread((hide && live ? Math.max(0, 1 - near / 9) * 0.35 + h * 0.4 : 0)); ui.breath(hide && live, game.breath ?? 1, game.held, near); ui.wind(can() && !inside ? game.run ?? 1 : 1);
   const o = role === 'out' || role === 'safe' || role === 'wait' ? game.target() : null; ui.watch(o?.info.name, hidersLeft + 1 > 1);
   ui.goal(phase === PHASE.HIDE ? (hide ? 'to hide' : 'until you open your eyes') : `${hidersLeft} still hiding${baseOpen && hide ? '. Home is open' : ''}`); if (role === 'hide' && !live) ui.goal('until they come looking');
   const tooSoon = now() - whistleAt < WHISTLE_COOL, listenIn = Math.max(0, game.listenIn ?? 0), torch = game.map.flashlight, pb = game.pebbles ?? 3;
-  if (input.touch) $('#pad .stick').hidden = !can() || counting || inSpot;
-  if (input.touch) ui.pad(!can() || counting ? {} : hide ? { primary: inSpot ? ['Get out', 'door', ''] : ['Hide', 'door', spot ? 'hot' : 'dead'], breath: live ? ['Hold breath', 'breath', game.held ? 'lit' : ''] : null, crouch: inSpot ? null : ['Crouch', 'crouch', game.crouched ? 'lit' : ''], throw: inSpot || !pb ? null : [`Pebble ${pb}`, 'pebble', ''], signal: live ? ['Whistle', 'whistle', tooSoon ? 'dead' : ''] : null, torch: torch && !inSpot ? ['Torch', 'torch', game.torch ? 'lit' : ''] : null }
+  if (input.touch) $('#pad .stick').hidden = !can() || counting || inside;
+  if (input.touch) ui.pad(!can() || counting ? {} : hide ? { primary: inside ? ['Get out', 'door', ''] : ['Hide', 'door', spot ? 'hot' : 'dead'], breath: live ? ['Hold breath', 'breath', game.held ? 'lit' : ''] : null, crouch: inside ? null : ['Crouch', 'crouch', game.crouched ? 'lit' : ''], throw: inside || !pb ? null : [`Pebble ${pb}`, 'pebble', ''], signal: live ? ['Whistle', 'whistle', tooSoon ? 'dead' : ''] : null, torch: torch && !inside ? ['Torch', 'torch', game.torch ? 'lit' : ''] : null }
     : { primary: prey ? ['Tag', 'hand', 'kill'] : spot && !busy ? ['Search', 'door', 'hot'] : ['Tag', 'hand', ''], signal: [listenIn > 0.5 ? `Listen ${Math.ceil(listenIn)}` : 'Listen', 'listen', listenIn > 0.5 ? 'dead' : ''], crouch: ['Crouch', 'crouch', game.crouched ? 'lit' : ''], torch: torch ? ['Torch', 'torch', game.torch ? 'lit' : ''] : null });
-  else ui.keys(!can() || counting ? [] : hide ? [...(inSpot ? [] : [['C', game.crouched ? 'Stand up' : 'Crouch'], ['G', `Pebble (${pb})`, !pb]]), ...(live ? [['Q', 'Whistle', tooSoon]] : []), ...(torch && !inSpot ? [['F', 'Torch']] : [])] : [['Click', 'Tag'], ['Q', listenIn > 0.5 ? `Listen (${Math.ceil(listenIn)})` : 'Listen', listenIn > 0.5], ['C', game.crouched ? 'Stand up' : 'Crouch'], ...(torch ? [['F', 'Torch']] : [])]);
+  else ui.keys(!can() || counting ? [] : hide ? [...(inside ? [] : [['C', game.crouched ? 'Stand up' : 'Crouch'], ['G', `Pebble (${pb})`, !pb]]), ...(live ? [['Q', 'Whistle', tooSoon]] : []), ...(torch && !inside ? [['F', 'Torch']] : [])] : [['Click', 'Tag'], ['Q', listenIn > 0.5 ? `Listen (${Math.ceil(listenIn)})` : 'Listen', listenIn > 0.5], ['C', game.crouched ? 'Stand up' : 'Crouch'], ...(torch ? [['F', 'Torch']] : [])]);
 }
 
 // ---- loop ----
@@ -187,4 +187,4 @@ addEventListener('pagehide', () => link?.close());
 const code = location.hash.slice(1).toUpperCase(); hasServer();
 if (/^[A-Z0-9]{4}$/.test(code)) { $('#code').value = code; $('#code').closest('form').classList.add('invite'); ui.toast(`You have been invited to room ${code}. Check your name, then press Join.`); }
 stage.enter(me.av);
-if (q.has('debug')) Object.assign(window, { game, ui, input, sound, hush: { get link() { return link; }, get room() { return room; }, get role() { return role; }, get id() { return id; } } });
+if (q.has('debug')) Object.assign(window, { game, ui, input, sound, stage, hush: { get link() { return link; }, get room() { return room; }, get role() { return role; }, get id() { return id; } } });

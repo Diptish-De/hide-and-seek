@@ -41,7 +41,7 @@ export function house() {
   // ---- stairs, banisters, cupboard underneath ----
   k.stairs(8.45, 8, 'n', 1.02, F, 4.2, 0, 'walnut');
   for (let i = 0; i < 15; i++) k.box(7.86, 0.19 * i, 8 - i * 0.28 - 0.16, 7.9, 0.19 * i + 1.05, 8 - i * 0.28 - 0.12, 'trim', { solid: false });
-  k.rail(7.88, 1.12, 7.95, 7.88, F + 0.98, 3.95);
+  k.rail(7.88, 1.13, 7.93, 7.88, F + 0.98, 3.95); k.box(7.83, 0, 7.89, 7.93, 1.2, 7.99, 'trim', { solid: false }); k.box(7.815, 1.2, 7.875, 7.945, 1.25, 8.005, 'walnut', { solid: false });
   k.box(7.84, F + 0.92, 3.8, 7.92, F + 0.98, 8.0, 'walnut', { solid: false }); k.box(7.86, F, 3.85, 7.9, F + 0.95, 8.05, 'glass', { draw: false, see: true });
   for (let i = 0; i <= 28; i++) k.box(7.865, F, 3.84 + i * 0.148, 7.895, F + 0.92, 3.87 + i * 0.148, 'trim', { solid: false });
   k.box(7.88, F, 7.98, 9, F + 0.98, 8.04, 'trim', { see: true });
