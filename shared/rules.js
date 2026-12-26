@@ -1,5 +1,5 @@
 // Every number that shapes a round lives here; client, server and bots all read it.
-export const PROTOCOL = 4;
+export const PROTOCOL = 5;
 export const MAX_PLAYERS = 10;
 export const PHASE = { LOBBY: 'lobby', LOAD: 'load', HIDE: 'hide', SEEK: 'seek', END: 'end' };
 /** A short public mark for a player's private key, so a room can recognise someone who comes back without telling others the key. */
@@ -26,7 +26,7 @@ const WHERE = { bed: 'under', table: 'under', desk: 'under', car: 'under', curta
 /** "under the bed", "in the wardrobe" */
 export const inSpot = (kind) => kind === 'disguise' ? 'in disguise' : `${WHERE[kind] ?? 'in'} the ${SPOT_NAME[kind] ?? kind}`;
 export const SPOT_NAME = { wardrobe: 'wardrobe', locker: 'locker', cupboard: 'cupboard', curtain: 'curtain', bed: 'bed', table: 'table', desk: 'desk', bush: 'bush', chest: 'chest', shower: 'shower', car: 'car cover', tube: 'tunnel', crate: 'crate', barrel: 'barrel', container: 'container' };
-export const CAST = ['otis', 'tracky', 'denim', 'argyle', 'blue', 'beanie', 'pinky', 'riot', 'ginger', 'rose', 'hivis', 'wellies'];
+export const CAST = ['willie', 'popeye', 'betty', 'felix', 'olive', 'pooh', 'minnie', 'pinocchio', 'cheshire', 'alice', 'oswald', 'tinman'];
 export const F = { crouch: 1, run: 2, torch: 4, hold: 8, seek: 16, spot: 32, count: 64, air: 128, box: 256, ghost: 512 };
 /** Found, or home safe: float about, rattle furniture, frighten seekers. A seeker who has just had a fright is left alone for `again` seconds. */
 export const GHOST = { speed: 5.5, cool: 9, reach: 3, stun: 1.4, again: 12, noise: 13 };

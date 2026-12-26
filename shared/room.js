@@ -24,7 +24,7 @@ export class Room {
   get list() { return [...this.players.values()]; }
   get humans() { return this.list.filter((p) => !p.bot && !p.gone); }
   add(o) {
-    const p = { id: this.nextId++, name: 'Player', av: 'otis', bot: null, role: 'wait', x: 0, y: 0, z: 0, yaw: 0, pitch: 0, flags: 0, spot: null, breath: 1, holding: false, score: 0, seeks: 0, last: 0, gone: 0, ready: false, ...o };
+    const p = { id: this.nextId++, name: 'Player', av: CAST[0], bot: null, role: 'wait', x: 0, y: 0, z: 0, yaw: 0, pitch: 0, flags: 0, spot: null, breath: 1, holding: false, score: 0, seeks: 0, last: 0, gone: 0, ready: false, ...o };
     this.players.set(p.id, p); this.fresh(p); return p;
   }
   fresh(p) { Object.assign(p, { spot: null, breath: 1, holding: false, gaspLock: 0, pebbles: PEBBLES, whistleAt: -99, listenAt: -99, swingAt: -99, search: null, stepAt: 0, breathAt: 0, budget: 1, finds: 0, whistles: 0, round: 0, foundAt: null, foundBy: null, safeAt: null, hidIn: null, near: 0, seenBy: new Map(), survived: false, close: null, away: false, passed: false, haunt: null, hauntAt: 0, booAt: -99, nextBoo: 0, boos: 0, scaredAt: -99, stunned: 0, peeks: 0, peekUntil: -99, ducks: 0, carry: 0, alarms: new Map(), turnAt: 0, listenDue: 0 }); }

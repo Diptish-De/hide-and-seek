@@ -27,7 +27,7 @@ function makeClip(name, { meta, bin }, hipRest, has) {
   return new THREE.AnimationClip(name, c.dur, tracks);
 }
 
-const FEMALE = new Set(['pinky', 'riot', 'ginger', 'rose', 'hivis']);
+const FEMALE = new Set(['minnie', 'olive', 'betty', 'alice']);
 const LOOPS_ONCE = new Set(['reach']);
 
 /** A character on screen. Feed it a movement state each frame; it blends the mocap. */
@@ -52,7 +52,7 @@ export class Avatar {
     }
     this.bones = {};
     this.model.traverse((o) => { if (o.isBone || /^Bip01/.test(o.name)) this.bones[o.name] = o; });
-    this.data = data; this.object.updateMatrixWorld(true); const h = this.bones.Bip01_Head ?? this.bones.Bip01Head; this.head = h; if (!tops.has(id)) { const box = new THREE.Box3(); for (const o of skins) box.expandByObject(o, true); tops.set(id, h ? box.max.y - h.getWorldPosition(_s).y : 0.4); } this.top = tops.get(id); // how far the hair goes above the neck
+    this.data = data; this.object.updateMatrixWorld(true); const h = this.bones.Bip01_Head ?? this.bones.Bip01Head; this.head = h; if (!tops.has(id)) { const box = new THREE.Box3(); for (const o of skins) box.expandByObject(o, true); tops.set(id, h ? box.max.y - h.getWorldPosition(_s).y : 0.4); } this.top = LOOKS[id].crown ? LOOKS[id].crown * LOOKS[id].tall : tops.get(id); // how far the hair goes above the neck
     this.hipRest = this.bones.Bip01.position.y;
     this.mixer = new THREE.AnimationMixer(this.model);
     this.actions = {};
@@ -130,6 +130,8 @@ export class Avatar {
     const was = this.lastSpeed ?? 0; if (was > 2.5 && speed < 1) this.jelly = 1; this.lastSpeed = speed; this.jelly = Math.max(0, (this.jelly ?? 0) - dt * 2.2); this.beat = (this.beat ?? 0) + dt * (speed > 0.25 ? 5 + speed * 2.6 : 2.4);
     const k = speed > 0.25 ? 0.012 + Math.min(speed, 6) * 0.009 : 0.011, y = 1 + Math.sin(this.beat) * k - Math.sin(this.jelly * 14) * this.jelly * 0.13; this.object.scale.set(1 / Math.sqrt(y), y, 1 / Math.sqrt(y));
   }
+  /** Under a disguise only the legs are wanted: fold everything from the waist up into the hips. */
+  tuck(on) { if (this.tucked === on) return; this.tucked = on; (this.bones.Bip01_Spine1 ?? this.bones.Bip01Spine1)?.scale.setScalar(on ? 0.001 : 1); }
   /** A pop, for being found or cheering. */
   pop() { this.jelly = 1; }
 

@@ -51,13 +51,14 @@ class Actor {
     if (this.label) { this.label.visible = !(this.g.role === 'seek' && this.info.role === 'hide') && this.pos.distanceToSquared(this.g.cam.position) > 4; this.label.position.y = this.flags & F.box ? 1.5 : this.flags & F.crouch ? 1.35 : 1.8; }
     this.root.position.copy(this.pos); const count = this.flags & F.count, a = this.avatar;
     this.body ??= this.yaw; const face = heading == null ? this.yaw : Math.abs(angle(this.yaw, heading)) > 2 ? heading + Math.PI : heading; this.body += angle(this.body, count ? this.yaw : face) * Math.min(1, dt * 10);
-    if (!a) return; a.object.rotation.y = this.body; a.headYaw = clamp(angle(this.body, this.yaw), -1.1, 1.1); a.headPitch = this.pitch; a.mood = count ? 'shut' : this.flags & F.hold ? 'puff' : this.fright > this.g.time ? 'shock' : this.info.role === 'seek' && this.speed > 2.6 ? 'happy' : null; a.update(dt, { speed: this.speed, crouch: !!(this.flags & F.crouch), pose: count ? 'count' : null }); this.dress(dt, seen); this.balance(dt, seen);
+    if (!a) return; a.object.rotation.y = this.body; a.headYaw = clamp(angle(this.body, this.yaw), -1.1, 1.1); a.headPitch = this.pitch; a.mood = count ? 'shut' : this.flags & F.hold ? 'puff' : this.fright > this.g.time ? 'shock' : this.info.role === 'seek' && this.speed > 2.6 ? 'happy' : null; a.update(dt, { speed: this.speed, crouch: !!(this.flags & F.crouch) && !(this.flags & F.box), pose: count ? 'count' : null }); this.dress(dt, seen); this.balance(dt, seen);
     if (this.speed > 3.6 && !(this.flags & F.box)) { this.stride = (this.stride ?? 0) + this.speed * dt; if (this.stride > 1.15) { this.stride = 0; this.g.burst('puff', ['#fff3dc'], 1, this.pos.x, this.pos.y + 0.12, this.pos.z, { speed: 0.35, size: 0.26, life: 0.45, up: 0.3 }); } }
   }
   /** Ducks you have picked up ride on your head, wobbling. Under a disguise they are out of sight. */
   balance(dt, seen) {
     const n = this.flags & F.box ? 0 : this.ducks ?? 0, S = (this.stack ??= []), a = this.avatar; while (S.length > n) S.pop().remove(); while (S.length < n) { const d = new Duck(); d.squash = 1; d.body.traverse((o) => { o.castShadow = false; }); this.root.add(d.root); S.push(d); } if (!n || !a?.head) return;
-    const p = this.root.worldToLocal(a.head.getWorldPosition(V())), k = 0.62; this.sway = damp(this.sway ?? 0, Math.min(this.speed, 6) * 0.045, 6, dt); let x = p.x, y = p.y + a.top - 0.045, z = p.z; const back = V(-Math.sin(this.body), 0, -Math.cos(this.body)), t = this.g.time;
+    const p = this.root.worldToLocal(a.head.getWorldPosition(V())), k = 0.62; this.sway = damp(this.sway ?? 0, Math.min(this.speed, 6) * 0.045, 6, dt); const up = V(1, 0, 0).applyQuaternion(a.head.getWorldQuaternion(new THREE.Quaternion())); if (up.y < 0) up.negate(); let x = p.x + up.x * a.top, y = p.y + up.y * a.top - 0.045, z = p.z + up.z * a.top; // on top of the hat, whichever way it leans
+    const back = V(-Math.sin(this.body), 0, -Math.cos(this.body)), t = this.g.time;
     S.forEach((d, i) => { const w = Math.sin(t * (this.speed > 0.4 ? 11 : 2.2) - i * 0.7) * (0.006 + this.sway * 0.1) * (i + 1); d.root.position.set(x + back.x * this.sway * i * 0.35 + Math.cos(this.body) * w, y, z + back.z * this.sway * i * 0.35 - Math.sin(this.body) * w); d.root.rotation.set(0, this.body + (i % 2 ? 0.3 : -0.15), w * 2.5); d.root.scale.setScalar(k); d.root.visible = seen; d.update(dt); y += 0.345 * k; });
     if (this.label) this.label.position.y += 0.08 + n * 0.345 * k;
   }
@@ -73,9 +74,9 @@ class Actor {
       if (on) { this.box = new Disguise(this.g.world); this.root.add(this.box.root); } else this.undress(); this.box && (this.box.squash = 1); if (this.root.visible) { this.g.burst('puff', ['#fff6e4'], 7, this.pos.x, this.pos.y + 0.5, this.pos.z, { speed: 1.5, size: 0.34, life: 0.5, up: 0.4 }); sound.pop({ x: this.pos.x, y: this.pos.y, z: this.pos.z }); }
     }
     if (!on) return; const go = this.speed > 0.25 ? 1 : 0; this.box.root.rotation.y = this.body; this.box.update(dt, go, this.g.role !== 'seek'); this.box.root.visible = seen;
-    if (a) { a.object.visible = seen && this.box.up > 0.25; a.object.scale.set(0.8, 0.5, 0.8); } // only the feet show
+    if (a) { a.object.visible = seen && this.box.up > 0.25; a.object.scale.set(0.85, 0.5, 0.85); a.tuck(true); } // only the feet show
   }
-  undress() { this.box?.remove(); this.box = null; }
+  undress() { this.box?.remove(); this.box = null; this.avatar?.tuck(false); }
   dispose() { this.dead = true; this.undress(); this.stack?.forEach((d) => d.remove()); this.sheet?.remove(); this.avatar?.dispose(); this.label?.material.map.dispose(); this.root.removeFromParent(); }
 }
 

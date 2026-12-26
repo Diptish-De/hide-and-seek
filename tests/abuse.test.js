@@ -25,6 +25,6 @@ test('the server survives garbage and still seats a normal player', async () => 
   const talk = (msgs, wait = 150) => new Promise((ok) => { const got = [], ws = new WebSocket(url); ws.on('message', (d) => got.push(JSON.parse(d))); ws.on('error', () => {}); ws.on('open', () => { for (const m of msgs) ws.send(m); setTimeout(() => { ws.terminate(); ok(got); }, wait); }); ws.on('close', () => ok(got)); });
   const j = (o) => JSON.stringify({ t: 'join', v: PROTOCOL, ...o });
   await Promise.all([['nope', '{', 'null', '[]', '7'], [j({ code: { toString: 1, valueOf: 1 } })], [j({ create: true, name: { toString: 1 }, av: [], key: {} })], [j({ code: '__proto__' })], [j({ quick: true, name: '\u202e<b>' }), '{"t":"cfg","map":{"toString":1}}'], ['x'.repeat(5000)], [Buffer.from([0, 255, 3])]].map((m) => talk(m)));
-  const got = await talk([j({ create: true, name: 'Asha', av: 'pinky' })]); console.error = quiet; assert.equal(got[0].t, 'joined'); assert.ok(got.some((m) => m.t === 'room' && m.players[0].name === 'Asha'));
+  const got = await talk([j({ create: true, name: 'Asha', av: 'betty' })]); console.error = quiet; assert.equal(got[0].t, 'joined'); assert.ok(got.some((m) => m.t === 'room' && m.players[0].name === 'Asha'));
   hub.stop(); wss.close(); server.closeAllConnections(); server.close();
 });

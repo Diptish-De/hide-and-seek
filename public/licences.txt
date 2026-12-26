@@ -1,6 +1,19 @@
 Hush uses the work below. Thank you to everyone who shared it.
 
 ==============================================================================
+Characters (sculpted by tools/toons.mjs for this game)
+==============================================================================
+
+The cast follow versions of well-known characters first published before 1931,
+which are in the public domain in the United States: Steamboat Willie (1928),
+Trolley Troubles (1927), Feline Follies (1919), Thimble Theatre (1919, 1929),
+Dizzy Dishes (1930), Winnie-the-Pooh (1926), The Wonderful Wizard of Oz (1900),
+The Adventures of Pinocchio (1883) and Alice's Adventures in Wonderland (1865).
+Features that only appeared in later versions are left out on purpose.
+Copyright lasts longer in some countries, and names may be trademarks of their
+owners. This game is not connected with, sponsored or endorsed by any of them.
+
+==============================================================================
 Microsoft Rocketbox animations and skeleton (movement; converted and re-compressed)
 ==============================================================================
 

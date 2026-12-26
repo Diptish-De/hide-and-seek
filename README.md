@@ -82,7 +82,7 @@ The game works in two ways and picks the right one by itself.
 
 ## Credits
 
-- Characters, trees and surfaces are made by the scripts in [tools](tools) and [src/trees.js](src/trees.js).
+- Characters, trees and surfaces are made by the scripts in [tools](tools) and [src/trees.js](src/trees.js). The cast follow versions of famous characters published before 1931, which are in the public domain in the United States: *Steamboat Willie* (1928), *Trolley Troubles* (1927), *Feline Follies* (1919), *Thimble Theatre* (1919 and 1929), *Dizzy Dishes* (1930), *Winnie-the-Pooh* (1926), *The Wonderful Wizard of Oz* (1900), *Pinocchio* (1883) and *Alice in Wonderland* (1865). Some countries have longer terms, and the names can still be trademarks. This game is not connected with or endorsed by their owners.
 - Movement: [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT.
 - Furniture (repainted by [tools/paint.mjs](tools/paint.mjs)) and skies: [Poly Haven](https://polyhaven.com), CC0.
 - Recorded sounds: [Kenney](https://kenney.nl), CC0. The rest is synthesised.

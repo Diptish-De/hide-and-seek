@@ -4,7 +4,7 @@ import { makeRoom } from './helpers.js';
 import { REVEAL, PHASE, TIME, F, cleanName, makeCode, BREATH, SEARCH, LISTEN, GHOST, PEEK, POINTS, DUCKS } from '../shared/rules.js';
 
 const start = (cfg = {}, n = 2, seed = 1) => { // humans only, nobody else in the room
-  const g = makeRoom({ cfg: { map: 'house', fill: 1, ...cfg } }, seed), ps = Array.from({ length: n }, (_, i) => g.room.join({ name: `P${i}`, av: 'otis', key: `k${i}` }));
+  const g = makeRoom({ cfg: { map: 'house', fill: 1, ...cfg } }, seed), ps = Array.from({ length: n }, (_, i) => g.room.join({ name: `P${i}`, av: 'willie', key: `k${i}` }));
   g.room.msg(ps[0].id, { t: 'start' }); ps.forEach((p) => g.room.msg(p.id, { t: 'ready' })); g.run(0.1);
   const seeker = ps.find((p) => p.role === 'seek'), hiders = ps.filter((p) => p.role === 'hide'); return { ...g, ps, seeker, hiders, hider: hiders[0] };
 };
@@ -76,12 +76,12 @@ test('a full game of bots finishes on its own', () => {
 test('names are tidied and rude ones dropped', () => { assert.equal(cleanName('  Ann <b>  Lee '), 'Ann b Lee'); assert.equal(cleanName('f u c k'), ''); assert.equal(cleanName(null), ''); assert.equal(cleanName('x'.repeat(40)).length, 14); assert.match(makeCode(), /^[B-Z]{4}$/); });
 
 test('someone who leaves and comes back keeps their score, and others never see their key', () => {
-  const { room, got } = makeRoom(), key = 'a-private-key-1234'; room.join({ name: 'Asha', av: 'pinky', key: 'another-key-5678' }); const b = room.join({ name: 'Bo', av: 'blue', key }); b.score = 340; room.leave(b.id);
-  const again = room.join({ name: 'Bo', av: 'blue', key }); assert.notEqual(again, b); assert.equal(again.score, 340); assert.equal(room.past.size, 0); room.leave(again.id); assert.equal(room.join({ name: 'Bo', av: 'blue', key: 'someone-else-9999' }).score, 0);
+  const { room, got } = makeRoom(), key = 'a-private-key-1234'; room.join({ name: 'Asha', av: 'betty', key: 'another-key-5678' }); const b = room.join({ name: 'Bo', av: 'pooh', key }); b.score = 340; room.leave(b.id);
+  const again = room.join({ name: 'Bo', av: 'pooh', key }); assert.notEqual(again, b); assert.equal(again.score, 340); assert.equal(room.past.size, 0); room.leave(again.id); assert.equal(room.join({ name: 'Bo', av: 'pooh', key: 'someone-else-9999' }).score, 0);
   assert.ok(!JSON.stringify(got(1, () => true)).includes(key));
 });
 test('the round ends by naming at most two survivors and where they hid', () => {
-  const { room, got, run } = makeRoom({ cfg: { map: 'house', fill: 8 } }, 3), a = room.join({ name: 'Asha', av: 'pinky' }); room.begin(); for (let i = 0; i < 400 && room.phase !== 'hide'; i++) { room.msg(a.id, { t: 'ready' }); run(0.1); } run(29); room.ends = room.t + 0.01; run(0.2);
+  const { room, got, run } = makeRoom({ cfg: { map: 'house', fill: 8 } }, 3), a = room.join({ name: 'Asha', av: 'betty' }); room.begin(); for (let i = 0; i < 400 && room.phase !== 'hide'; i++) { room.msg(a.id, { t: 'ready' }); run(0.1); } run(29); room.ends = room.t + 0.01; run(0.2);
   const m = got(a.id, (x) => x.t === 'result').at(-1); assert.ok(m.show.length >= 1 && m.show.length <= 2); for (const s of m.show) { const w = m.rows.find((r) => r.id === s.id); assert.ok(w.survived && !w.safe); assert.ok(Number.isFinite(s.x)); }
 });
 test('under a disguise a hider is slow, silent and not given away, and fooling a seeker pays', () => {
