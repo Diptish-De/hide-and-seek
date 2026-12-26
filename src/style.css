@@ -119,3 +119,7 @@ dialog { margin: auto; width: min(540px, calc(100vw - 24px)); max-height: calc(1
   #rhead { font-size: 40px; } #rsub { margin: 0 0 4px; font-size: 15px; } #rows li { padding: 2px 0; } #folk img, #rows img { width: 32px; height: 32px; } #folk li { min-height: 34px; font-size: 15px; } #call { top: 32%; font-size: 40px; } #clock { font-size: 28px; } #pegs span, #pegs img { width: 24px; height: 24px; } #pegs .found::after { top: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* Arrived by invite: Join is the one thing to press. */
+.go:has(form.invite) .big { background: rgb(243 241 234 / .13); color: var(--chalk); }  .go:has(form.invite) .big i { color: #d8d7d1; } .go form.invite { order: -1; outline: 2px solid var(--gold); } .go form.invite button { background: var(--gold); }
+#menu ~ #toast { width: max-content; max-width: min(420px, 88vw); }

@@ -49,7 +49,7 @@ async function enter(kind, code) {
 }
 function lost(why) { const w = SORRY[why] ?? SORRY.dropped; leave(true); ui.toast(w); }
 function leave(gone) {
-  if (link && !gone) link.close(); link = null; room = null; phase = null; role = null; input.active = false; input.release(); wake?.release?.(); wake = null; ui.closeAll(); game.clear(); game.mode = 'menu'; ui.peek(null); ui.dread(0); ui.show('menu'); $('#still').classList.remove('gone'); if (location.hash) history.replaceState(null, '', location.pathname + location.search); stage.enter(me.av);
+  if (link && !gone) link.close(); link = null; room = null; phase = null; role = null; input.active = false; input.release(); wake?.release?.(); wake = null; ui.closeAll(); game.clear(); game.mode = 'menu'; ui.peek(null); ui.dread(0); ui.show('menu'); $('#still').classList.remove('gone'); if (location.hash) history.replaceState(null, '', location.pathname + location.search); $('#codeform').classList.remove('invite'); $('#codeform label').textContent = 'Have a code?'; $('.tag').textContent = 'Hide. Hold your breath.'; stage.enter(me.av);
 }
 async function share() {
   const url = `${location.origin}${location.pathname}#${room.code}`, text = `Hide and seek? My room code is ${room.code}.`;
@@ -185,6 +185,6 @@ document.addEventListener('visibilitychange', async () => { if (!document.hidden
 addEventListener('pagehide', () => link?.close());
 
 const code = location.hash.slice(1).toUpperCase(); hasServer();
-if (/^[A-Z0-9]{4}$/.test(code)) { $('#code').value = code; $('#code').closest('form').classList.add('invite'); ui.toast(`You have been invited to room ${code}. Check your name, then press Join.`); }
+if (/^[A-Z0-9]{4}$/.test(code)) { $('#code').value = code; $('#code').closest('form').classList.add('invite'); $('#codeform label').textContent = 'Your invite'; $('.tag').textContent = `You are invited to room ${code}. Check your name, then press Join.`; }
 stage.enter(me.av);
 if (q.has('debug')) Object.assign(window, { game, ui, input, sound, stage, hush: { get link() { return link; }, get room() { return room; }, get role() { return role; }, get id() { return id; } } });
