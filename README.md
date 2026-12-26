@@ -55,14 +55,14 @@ Hiders get 28 seconds. Then the seeker opens their eyes.
 
 The game works in two ways and picks the right one by itself.
 
-**With a server (recommended).** Rooms live on the server, so they carry on when the person who made one leaves. Any host that runs Node or Docker will do. For [Render](https://render.com), choose New, then Blueprint, then this repository; [render.yaml](render.yaml) has the settings. There is also a [Dockerfile](Dockerfile).
+**With a server (recommended).** Rooms live on the server, so a round carries on whoever leaves. Any host that runs Node or Docker will do. For [Render](https://render.com), choose New, then Blueprint, then this repository; [render.yaml](render.yaml) has the settings. There is also a [Dockerfile](Dockerfile).
 
 **As plain files.** Upload `dist` to any static host. The public copy is on GitHub Pages; `npm run publish:pages` builds and updates it. Players then connect directly to the browser of whoever made the room, and find each other through the free public PeerJS service. This has limits:
 
-- The room closes when its maker leaves.
+- If the room's maker leaves, another player's device takes over within several seconds. Scores and the code are kept, but the round in progress is lost.
 - Some company, school and mobile networks block direct connections, and those players cannot join.
 - Players who connect directly can discover each other's IP address.
-- The room maker's browser runs the game, so a dishonest one could cheat.
+- One player's browser runs the game, so a dishonest one could cheat.
 
 ## How it is made
 

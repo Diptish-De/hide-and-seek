@@ -1,4 +1,5 @@
 // Everything made of text and buttons. main.js tells it what happened; it knows nothing about the network or the renderer.
+import { isTouch } from './input.js';
 import { MODES, SAY, TIME, inSpot, MAX_PLAYERS } from '../shared/rules.js';
 import { getMap, MAP_IDS } from '../shared/maps/index.js';
 
@@ -30,15 +31,16 @@ export class UI {
   words() {
     const k = (...a) => el('p', {}, ...a), b = (t) => el('b', {}, t);
     $('#howbody').replaceChildren(k(b('Hiding. '), 'You get 28 seconds. Climb into wardrobes, lockers, bushes and barrels, or just crouch behind something. From inside you can still look out.'), k(b('Breathing. '), 'Seekers can hear you breathe from about four metres. Hold your breath when they come close, but not for too long: run out and you gasp.'), k(b('Getting home. '), 'Part-way through the round the chalk circle opens. Touch it without being caught and you are safe, for the most points.'), k(b('Seeking. '), 'Listen for footsteps and follow the marks at the edge of your view. Search hiding places, tag anyone you can reach, and use Listen to hear who is breathing nearby.'), k(b('Showing off. '), 'Whistle when a seeker is near for bonus points. Throw a pebble to send them the wrong way.'),
-      el('dl', {}, ...[['W A S D', 'Move'], ['Shift', 'Run (loud)'], ['C', 'Crouch (silent)'], ['E', 'Hide, get out, search'], ['Space', 'Hold your breath'], ['Click', 'Tag'], ['Q', 'Whistle, or Listen when seeking'], ['G', 'Throw a pebble'], ['F', 'Torch'], ['T', 'Quick phrases'], ['R', 'Wave']].flatMap(([a, c]) => [el('dt', {}, el('kbd', {}, a)), el('dd', {}, c)])), k('On a phone: left thumb moves, push it further to run, right thumb looks around.'));
+      el('dl', {}, ...(isTouch() ? [['Left thumb', 'Move. Push further to run (loud)'], ['Right thumb', 'Look around'], ['Door', 'Hide, get out, search'], ['Hand', 'Tag'], ['Crouch', 'Move without a sound'], ['Ear', 'Listen for breathing, when seeking']] : [['W A S D', 'Move'], ['Shift', 'Run (loud)'], ['C', 'Crouch (silent)'], ['E', 'Hide, get out, search'], ['Space', 'Hold your breath'], ['Click', 'Tag'], ['Q', 'Whistle, or Listen when seeking'], ['G', 'Throw a pebble'], ['F', 'Torch'], ['T', 'Quick phrases'], ['R', 'Wave']]).flatMap(([a, c]) => [el('dt', {}, el('kbd', {}, a)), el('dd', {}, c)])));
     const a = (t, h) => el('a', { href: h, target: '_blank', rel: 'noopener' }, t);
     $('#creditbody').replaceChildren(k('Characters and movement: ', a('Microsoft Rocketbox', 'https://github.com/microsoft/Microsoft-Rocketbox'), ' (MIT).'), k('Furniture, surfaces and skies: ', a('Poly Haven', 'https://polyhaven.com'), ' (CC0).'), k('Recorded sounds: ', a('Kenney', 'https://kenney.nl'), ' (CC0). Trees: ', a('ez-tree', 'https://github.com/dgreenheck/ez-tree'), ' (MIT).'), k('Drawn with ', a('three.js', 'https://threejs.org'), ' and ', a('N8AO', 'https://github.com/N8python/n8ao'), '. Type: Bricolage Grotesque by Mathieu Triay (OFL).'), k(a('All licences', './licences.txt'), `. Version ${__VERSION__}`));
   }
 
   show(name) { this.screen = name; for (const s of ['menu', 'lobby', 'load', 'results']) $(`#${s}`).hidden = s !== name; $('#hud').hidden = !(name === 'play' || name === 'results'); $('#hud').classList.toggle('under', name === 'results'); if (name !== 'play') { this.peek(null); this.dread(0); this.call(''); $('#tally').hidden = true; } }
-  open(id) { const d = $(`#${id}`); if (!d.open) d.showModal(); }
+  open(id) { const d = $(`#${id}`); if (!d.open) { d.showModal(); d.scrollTop = 0; if (this.touch) document.activeElement?.blur(); } }
   get dialog() { return $('dialog[open]'); }
   closeAll() { $$('dialog[open]').forEach((d) => d.close()); }
+  untoast() { $('#toast').classList.remove('on'); }
   toast(t) { const n = $('#toast'); n.textContent = t; n.classList.add('on'); clearTimeout(this.tt); this.tt = setTimeout(() => n.classList.remove('on'), 2200 + t.length * 35); }
   busy(on) { $$('#menu button').forEach((b) => { b.disabled = on; }); }
   wheel() { const w = $('#saywheel'); w.hidden = !w.hidden; return !w.hidden; }

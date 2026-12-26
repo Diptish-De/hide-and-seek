@@ -18,6 +18,16 @@ $('#name').value = me.name; $('#still').style.backgroundImage = `url(./ui/menu${
 const now = () => performance.now() / 1000, left = () => Math.max(0, ends - now());
 const player = (pid) => room?.players.find((p) => p.id === pid), nameOf = (pid) => (pid === id ? 'You' : player(pid)?.name ?? 'Someone');
 
+// A new player gets each of these once, at the moment it is useful.
+const tips = new Set(JSON.parse(store.getItem('hush.tips') ?? '[]')), T = (touch, keys) => (input.touch ? touch : keys);
+const TIP = {
+  hide: () => T('Walk up to a wardrobe, bed or bush. The door button lights up when you can hide.', 'Walk up to a wardrobe, bed or bush and press E to hide.'),
+  inside: () => T('Drag to look out. When footsteps come close, press and hold the breath button.', 'Look out with the mouse. When footsteps come close, hold Space to hold your breath.'),
+  seek: () => T('Gold marks show where a noise came from. Listen picks up breathing nearby.', 'Gold marks show where a noise came from. Press Q to listen for breathing nearby.'),
+  home: () => 'Get out and run to the chalk circle where the counting happened. Reach it and you are safe.',
+};
+function tip(k, after = 0) { if (tips.has(k)) return; const r = room; setTimeout(() => { if (room?.round !== r?.round || tips.has(k) || !can() || ui.screen !== 'play') return; tips.add(k); store.setItem('hush.tips', JSON.stringify([...tips])); ui.toast(TIP[k]()); }, after); }
+
 // ---- commands from buttons ----
 function command(what, a, b) {
   sound.unlock(); if (!['vol', 'sens', 'closed'].includes(what)) sound.tap();
@@ -64,10 +74,10 @@ function hear(m) {
     case 'you': return game.level ? game.you(m) : (game.wantYou = m);
     case 's': ends = now() + m.l; hidersLeft = m.n; link.playing = true; return game.snapshot(m);
     case 'fix': return game.fix(m);
-    case 'spot': game.intoSpot(m); return ui.peek(m.id == null ? null : game.level.spots[m.id].kind);
+    case 'spot': game.intoSpot(m); if (m.id != null) tip('inside', 900); return ui.peek(m.id == null ? null : game.level.spots[m.id].kind);
     case 'ev': return game.level && onEvent(m);
     case 'say': { const p = player(m.id); if (!p) return; sound.tap(); if (ui.screen === 'lobby') return ui.bubble(m.id, m.k); return ui.feed([el('b', p.id === id ? 'You' : p.name), `: ${SAY[m.k]}`]); }
-    case 'result': ui.closeAll(); input.active = false; input.release(); setTimeout(() => { if (room?.phase === PHASE.END) { ui.results(m, id, room); m.won === (role0 === 'seek' ? 'seek' : 'hide') ? sound.good() : sound.bell(1); } }, 1500); ui.call(m.away ? 'Time!' : 'All found', '', '', 1500); return;
+    case 'result': ui.untoast(); ui.closeAll(); input.active = false; input.release(); setTimeout(() => { if (room?.phase === PHASE.END) { ui.results(m, id, room); m.won === (role0 === 'seek' ? 'seek' : 'hide') ? sound.good() : sound.bell(1); } }, 1500); ui.call(m.away ? 'Time!' : 'All found', '', '', 1500); return;
     case 'kicked': link.close(); return lost('kicked');
     case 'link': return ui.toast(m.up ? { hosting: 'The room maker left, so your device runs the room now. Keep this page open.', moved: 'The room maker left. The room carries on, scores and all.', followed: 'The room carried on without you. You are back in it.' }[m.how] ?? 'Back in the room.' : m.how === 'moving' ? 'Lost the room maker. Keeping the room going…' : 'Connection lost. Trying to get back…');
   }
@@ -95,8 +105,8 @@ async function prepare(m) {
 }
 function begin(ph, late) {
   game.mode = 'play'; input.active = true; ui.show('play'); $('#still').classList.add('gone'); sound.ambience(game.map.ambience); input.lock(); searching = null;
-  if (ph === PHASE.HIDE) { ui.tally(-1); if (role === 'seek') ui.call('You are seeking', 'Eyes shut. Keep your ears open.', 'red'); else if (role === 'hide') ui.call('Hide', `${TIME.hide} seconds. ${input.touch ? 'Push the stick further to run.' : 'Hold Shift to run.'}`, 'gold'); }
-  if (ph === PHASE.SEEK) { ui.tally(-1); if (late || role === 'wait') return ui.call('Round in progress', 'You join the next one. Watch for now.'); sound.bell(2); if (role === 'seek') ui.call('Ready or not', 'Here you come.', 'red'); else if (role === 'hide') ui.call('They are looking', 'Stay quiet.', '', 2200); }
+  if (ph === PHASE.HIDE) { ui.tally(-1); if (role === 'seek') ui.call('You are seeking', 'Eyes shut. Keep your ears open.', 'red'); else if (role === 'hide') ui.call('Hide', `${TIME.hide} seconds. ${input.touch ? 'Push the stick further to run.' : 'Hold Shift to run.'}`, 'gold'); if (role === 'hide') tip('hide', 3000); }
+  if (ph === PHASE.SEEK) { ui.tally(-1); if (late || role === 'wait') return ui.call('Round in progress', 'You join the next one. Watch for now.'); sound.bell(2); if (role === 'seek') { ui.call('Ready or not', 'Here you come.', 'red'); tip('seek', 3000); } else if (role === 'hide') ui.call('They are looking', 'Stay quiet.', '', 2200); }
 }
 
 function onEvent(m) {
@@ -108,7 +118,7 @@ function onEvent(m) {
     }
     case 'found': {
       const p = player(m.id); sound.found(m.id === id); game.shake = m.id === id ? 1 : 0.35; if (m.spot != null) game.world.openSpot(m.spot);
-      if (m.id === id) { ui.peek(null); game.sm = null; game.watching = m.by; ui.call('Found', `${nameOf(m.by)} got you${room.cfg.mode === 'infection' ? '. You are about to become a seeker.' : '.'}`, 'red'); } else if (m.by === id) ui.call('Found you', p?.name, 'gold', 1800); if (m.id !== id) game.caught(m); return ui.feed([el('b', nameOf(m.by)), ' found ', el('b', m.id === id ? 'you' : p?.name ?? '')], 'bad');
+      if (m.id === id) { ui.untoast(); ui.peek(null); game.sm = null; game.watching = m.by; ui.call('Found', `${nameOf(m.by)} got you${room.cfg.mode === 'infection' ? '. You are about to become a seeker.' : '.'}`, 'red'); } else if (m.by === id) ui.call('Found you', p?.name, 'gold', 1800); if (m.id === id) return; game.caught(m); return ui.feed([el('b', nameOf(m.by)), ' found ', el('b', m.id === id ? 'you' : p?.name ?? '')], 'bad');
     }
     case 'safe': if (m.id === id) { sound.good(); ui.call('Home safe', '+200', 'gold'); } else sound.bell(1); return ui.feed([el('b', nameOf(m.id)), ' made it home']);
     case 'spot': return game.world.openSpot(m.spot);
@@ -128,7 +138,7 @@ function onEvent(m) {
     case 'pebbles': game.pebbles = m.n; return;
     case 'emote': game.actors.get(m.id)?.avatar?.gesture(m.e, 2.2); return;
     case 'swing': game.actors.get(m.id)?.avatar?.gesture('reach', 0.7); return;
-    case 'base': game.baseOpen = baseOpen = true; sound.bell(2); return role === 'hide' ? ui.call('Home is open', 'Touch the chalk circle to be safe.', 'gold', 3200) : role === 'seek' ? ui.call('Home is open', 'They will run for the chalk circle.', '', 3000) : null;
+    case 'base': game.baseOpen = baseOpen = true; if (role === 'hide') tip('home', 3500); sound.bell(2); return role === 'hide' ? ui.call('Home is open', 'Touch the chalk circle to be safe.', 'gold', 3200) : role === 'seek' ? ui.call('Home is open', 'They will run for the chalk circle.', '', 3000) : null;
     case 'nervous': return role === 'hide' ? ui.call('You could not help it', 'Everyone still hiding just whistled.', 'red') : role === 'seek' ? ui.call('Hear that?', 'Everyone still hiding just whistled.', 'gold') : null;
   }
 }
