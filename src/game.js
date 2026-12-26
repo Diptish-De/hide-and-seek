@@ -36,7 +36,7 @@ class Actor {
   }
   push(T, r) { const l = this.buf.at(-1); if (l && T - l.T > 0.6) this.buf.length = 0; this.buf.push({ T, x: r[1], y: r[2], z: r[3], yaw: r[4], pitch: r[5], f: r[6], spot: r[7] }); if (this.buf.length > 24) this.buf.shift(); this.seen = T; }
   update(dt, T) {
-    if (this.ghost) { this.ghost -= dt; if (this.ghost <= 0) { this.ghost = 0; this.root.visible = false; } else { this.root.visible = true; this.root.position.copy(this.pos); if (this.label) this.label.visible = true; this.avatar?.update(dt, { pose: 'sad' }); return; } }
+    if (this.ghost) { this.ghost -= dt; if (this.ghost <= 0) { this.ghost = 0; this.root.visible = false; } else { this.root.visible = true; this.root.position.copy(this.pos); if (this.label) this.label.visible = !this.glad; this.avatar?.update(dt, this.glad ? {} : { pose: 'sad' }); return; } }
     const b = this.buf; if (!b.length) { this.root.visible = false; return; }
     while (b.length > 2 && b[1].T <= T) b.shift();
     const p = b[0], q = b[1] ?? p, k = q === p ? 0 : clamp((T - p.T) / (q.T - p.T), 0, 1), ox = this.pos.x, oz = this.pos.z;
@@ -91,8 +91,8 @@ export class Game {
     for (const p of players) { const a = this.actors.get(p.id); if (!a) { if (this.scene) this.actors.set(p.id, new Actor(this, { ...p })); continue; } const o = a.info; a.info = { ...p }; if (o.av !== p.av) a.load(); else if (o.role !== p.role || o.name !== p.name) a.tag(); if (o.role !== p.role) a.buf.length = 0; }
     const m = players.find((p) => p.id === me); if (m && m.role !== this.role) { this.role = m.role; this.run = 1; this.crouched = false; this.spot = null; this.search = null; this.torch = m.role === 'seek'; this.watching = null; }
   }
-  clear() { for (const a of this.actors.values()) a.dispose(); this.actors.clear(); this.role = null; this.spot = null; }
-  setPhase(ph) { if (ph === this.phase) return; this.phase = ph; this.baseOpen = false; this.offset = null; if (ph === PHASE.LOAD || ph === PHASE.HIDE) { for (const m of this.marks.values()) m.life = 0; this.watching = null; } }
+  clear() { for (const a of this.actors.values()) a.dispose(); this.actors.clear(); this.star = this.shot = null; this.role = null; this.spot = null; }
+  setPhase(ph) { if (ph === this.phase) return; this.phase = ph; this.reveal(null); for (const a of this.actors.values()) a.glad = false; this.baseOpen = false; this.offset = null; if (ph === PHASE.LOAD || ph === PHASE.HIDE) { for (const m of this.marks.values()) m.life = 0; this.watching = null; } }
   you(m) { Object.assign(this.p, { x: m.x, y: m.y, z: m.z, vy: 0 }); this.yaw = m.yaw; this.pitch = 0; this.vx = this.vz = 0; this.spot = m.spot ?? null; this.sm = null; if (m.pebbles != null) this.pebbles = m.pebbles; }
   fix(m) { const d = Math.hypot(this.p.x - m.x, this.p.z - m.z); if (d > 0.05) Object.assign(this.p, { x: m.x, y: m.y, z: m.z }); }
   intoSpot(m) { const was = this.spot; this.spot = m.id; if (m.id != null) { const s = this.level.spots[m.id]; this.yaw = s.yaw; this.pitch = 0; this.crouched = false; const g = this.world.spotFx.get(m.id); if (g) g.visible = false; sound.play('cloth', { gain: 0.4 }); } else { const g = this.world.spotFx.get(m.was ?? was); if (g) g.visible = true; if (m.x != null) this.you({ ...m, spot: null }); } this.vx = this.vz = 0; }
@@ -121,11 +121,19 @@ export class Game {
   /** Leaves someone standing there, looking sorry for themselves, for a moment after they are found. */
   caught(m) { const a = this.actors.get(m.id); if (!a) return; a.pos.set(m.x, m.y, m.z); if (m.spot != null) { const s = this.level.spots[m.spot]; a.pos.set(s.ox, s.y, s.oz); a.pos.y = Math.max(m.y, this.level.ground(s.ox, s.oz, s.y + 0.4)); if (a.avatar) a.avatar.object.rotation.y = s.yaw; } a.ghost = 1.7; }
 
+  /** Time is up: show where a survivor was all along. The camera finds itself a clear view of them. */
+  reveal(m) {
+    if (this.star) { this.star.ghost = 0.01; this.star = null; } this.shot = null; const a = m && this.actors.get(m.id); if (!a || !this.level) return false;
+    const L = this.level, s = m.spot == null ? null : L.spots[m.spot], x = s ? s.ox : m.x, z = s ? s.oz : m.z, y = Math.max(s ? s.y : m.y, L.ground(x, z, (s ? s.y : m.y) + 0.4)), yaw = s ? s.yaw : m.yaw; a.pos.set(x, y, z); a.ghost = 9; a.glad = true; a.blob && (a.blob.visible = true); if (a.avatar) { a.avatar.object.visible = true; a.avatar.object.rotation.y = yaw; a.avatar.gesture('cheer', 2.6); }
+    let best = null; for (let i = -4; i <= 4; i++) { const t = yaw + i * 0.24, d = Math.min(3.1, L.ray(x, y + 1.25, z, Math.sin(t), 0.08, Math.cos(t), 3.4) - 0.3), v = d - Math.abs(i) * 0.09 - (i === 0 ? 0.12 : 0); if (!best || v > best.v) best = { v, d: Math.max(0.6, d), t }; }
+    this.star = a; this.shot = { x, y, z, ...best, at: this.time }; if (m.spot != null) this.world.openSpot(m.spot); return true;
+  }
+
   // ---- every frame ----
   frame(dt) {
     if (!this.world) return; this.r.info.reset(); dt = Math.min(dt, 0.1); this.time = (this.time ?? 0) + dt; const T = performance.now() / 1000 + (this.offset ?? 0) - DELAY;
     const playing = this.mode === 'play'; if (playing) this.control(dt);
-    for (const [id, a] of this.actors) if (id !== this.me) a.update(dt, T);
+    for (const [id, a] of this.actors) if (id !== this.me || this.star === a) a.update(dt, T);
     if (playing) { this.self(dt); this.view(dt); } else this.stage?.(dt);
     this.lamps(dt); this.things(dt); this.world.update(dt, playing ? this.focus ?? this.cam.position : this.cam.position);
     const e = this.cam.position; sound.listen(e, this.mode === 'play' ? this.yaw : 0, 0); this.post.render(this.time); this.pace(dt);
@@ -163,7 +171,7 @@ export class Game {
     if (this.sentAt > 1 / 16) { const key = `${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)},${this.yaw.toFixed(2)},${this.pitch.toFixed(1)},${this.flags}`; if (key !== this.sentKey || this.sentAt > 0.5) { this.sentAt = 0; this.sentKey = key; this.send({ t: 'mv', p: [+p.x.toFixed(3), +p.y.toFixed(3), +p.z.toFixed(3)], yaw: +(this.yaw % 6.28319).toFixed(3), pitch: +this.pitch.toFixed(2), f: this.flags }); } }
   }
   self(dt) {
-    const a = this.actors.get(this.me); if (!a) return; const counting = this.role === 'seek' && this.phase !== PHASE.SEEK, alive = this.role === 'hide' || this.role === 'seek'; const show = alive && this.spot == null && (this.role === 'hide' || counting || this.phase === PHASE.END) && (this.camDist ?? 2) > 0.55; a.root.visible = show; if (!show) return;
+    const a = this.actors.get(this.me); if (!a || this.star === a) return; const counting = this.role === 'seek' && this.phase !== PHASE.SEEK, alive = this.role === 'hide' || this.role === 'seek'; const show = alive && this.spot == null && (this.role === 'hide' || counting || this.phase === PHASE.END) && (this.camDist ?? 2) > 0.55; a.root.visible = show; if (!show) return;
     a.pos.set(this.p.x, this.p.y, this.p.z); a.yaw = this.yaw; a.pitch = this.pitch; a.flags = counting ? F.count : this.flags ?? 0; if (counting) a.yaw = this.level.base.yaw; a.speed = damp(a.speed, this.phase === PHASE.HIDE || this.phase === PHASE.SEEK ? this.speed ?? 0 : 0, 14, dt); const mv = Math.hypot(this.vx ?? 0, this.vz ?? 0) > 0.4 && a.speed > 0.3; a.pose(dt, mv ? Math.atan2(this.vx, this.vz) : null);
   }
   /** Who a spectator is following. */
@@ -179,7 +187,8 @@ export class Game {
   }
   view(dt) {
     const c = this.cam, p = this.p; let fov = this.portrait ? 78 : 68; this.first = false; this.focus = c.position; const seekerLive = this.role === 'seek' && this.phase === PHASE.SEEK;
-    if (this.phase === PHASE.END || this.role === 'out' || this.role === 'safe' || this.role === 'wait' || !this.role) {
+    if (this.shot && this.phase === PHASE.END) { const o = this.shot, k = this.time - o.at, d = o.d * (1 - 0.05 * Math.min(k, 3)), t = o.t + Math.sin(k * 0.4) * 0.05; c.position.set(o.x + Math.sin(t) * d, o.y + 1.4, o.z + Math.cos(t) * d); c.lookAt(o.x, o.y + 1.12, o.z); fov = this.portrait ? 66 : 50; c.fov = fov; c.updateProjectionMatrix(); this.sm = null; }
+    else if (this.phase === PHASE.END || this.role === 'out' || this.role === 'safe' || this.role === 'wait' || !this.role) {
       const a = this.target(); if (a) { const s = a.spot >= 0 ? this.level.spots[a.spot] : null, q = s ?? a.pos; if (s && !this.sm) this.yaw = s.yaw + Math.PI; this.behind(dt, s ? s.x + Math.sin(s.yaw) * 0.5 : q.x, q.y, s ? s.z + Math.cos(s.yaw) * 0.5 : q.z, a.flags & F.crouch, 2.7, 0.25); } else { const b = this.level?.base; if (b) { this.yaw += dt * 0.1; this.behind(dt, b.x, b.y, b.z, false, 3, 0); } }
       c.rotation.set(this.pitch, this.yaw + Math.PI, 0, 'YXZ');
     } else if (this.spot != null) { const s = this.level.spots[this.spot]; c.position.set(s.ex, s.ey + Math.sin(this.time * (this.held ? 0.6 : 1.7)) * (this.held ? 0.002 : 0.008), s.ez); c.rotation.set(this.pitch, this.yaw + Math.PI, 0, 'YXZ'); fov = this.portrait ? 74 : 62; this.sm = null; }

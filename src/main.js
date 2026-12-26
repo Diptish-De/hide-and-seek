@@ -1,5 +1,5 @@
 import './style.css';
-import { CAST, PHASE, SEARCH, LISTEN, WHISTLE_COOL, SPOT_NAME, inSpot, SAY, TIME, cleanName } from '../shared/rules.js';
+import { CAST, PHASE, REVEAL, SEARCH, LISTEN, WHISTLE_COOL, SPOT_NAME, inSpot, SAY, TIME, cleanName } from '../shared/rules.js';
 import { SORRY, UI } from './ui.js';
 import { Game } from './game.js';
 import { Input } from './input.js';
@@ -77,11 +77,19 @@ function hear(m) {
     case 'spot': game.intoSpot(m); if (m.id != null) tip('inside', 900); return ui.peek(m.id == null ? null : game.level.spots[m.id].kind);
     case 'ev': return game.level && onEvent(m);
     case 'say': { const p = player(m.id); if (!p) return; sound.tap(); if (ui.screen === 'lobby') return ui.bubble(m.id, m.k); return ui.feed([el('b', p.id === id ? 'You' : p.name), `: ${SAY[m.k]}`]); }
-    case 'result': ui.untoast(); ui.closeAll(); input.active = false; input.release(); setTimeout(() => { if (room?.phase === PHASE.END) { ui.results(m, id, room); m.won === (role0 === 'seek' ? 'seek' : 'hide') ? sound.good() : sound.bell(1); } }, 1500); ui.call(m.away ? 'Time!' : 'All found', '', '', 1500); return;
+    case 'result': return finale(m);
     case 'kicked': link.close(); return lost('kicked');
     case 'link': return ui.toast(m.up ? { hosting: 'The room maker left, so your device runs the room now. Keep this page open.', moved: 'The room maker left. The room carries on, scores and all.', followed: 'The room carried on without you. You are back in it.' }[m.how] ?? 'Back in the room.' : m.how === 'moving' ? 'Lost the room maker. Keeping the room going…' : 'Connection lost. Trying to get back…');
   }
 }
+/** The bell, then a visit to each survivor's hiding place, then the scores. */
+function finale(m) {
+  ui.untoast(); ui.closeAll(); input.active = false; input.release(); ui.peek(null); ui.dread(0); ui.call(m.away ? 'Time!' : 'All found', '', '', 1500);
+  const show = m.show ?? [], r = room.round, still = () => room?.phase === PHASE.END && room.round === r, at = (s, f) => setTimeout(() => still() && f(), s * 1000);
+  show.forEach((s, i) => at(REVEAL.after + i * REVEAL.each, () => { const w = m.rows.find((p) => p.id === s.id); if (!w || !game.reveal(s)) return; const k = s.spot == null ? null : game.level.spots[s.spot].kind, where = k ? inSpot(k) : 'out in the open'; sound.noise('whistle', 0.5, null, 0, game.map); ui.call(w.id === id ? 'You' : w.name, k ? `${where[0].toUpperCase()}${where.slice(1)} all along` : 'Hiding in plain sight', 'gold', REVEAL.each * 1000 - 200); }));
+  at(REVEAL.after + 0.2 + show.length * REVEAL.each, () => { ui.results(m, id, room, left()); m.won === (role0 === 'seek' ? 'seek' : 'hide') ? sound.good() : sound.bell(1); });
+}
+const buzz = (p) => { if (input.touch) try { navigator.vibrate?.(p); } catch { /* not every phone can */ } };
 let role0 = null; // the side you started this round on
 const el = (t, s) => { const n = document.createElement(t); n.textContent = s; return n; };
 
@@ -118,7 +126,7 @@ function onEvent(m) {
     }
     case 'found': {
       const p = player(m.id); sound.found(m.id === id); game.shake = m.id === id ? 1 : 0.35; if (m.spot != null) game.world.openSpot(m.spot);
-      if (m.id === id) { ui.untoast(); ui.peek(null); game.sm = null; game.watching = m.by; ui.call('Found', `${nameOf(m.by)} got you${room.cfg.mode === 'infection' ? '. You are about to become a seeker.' : '.'}`, 'red'); } else if (m.by === id) ui.call('Found you', p?.name, 'gold', 1800); if (m.id === id) return; game.caught(m); return ui.feed([el('b', nameOf(m.by)), ' found ', el('b', m.id === id ? 'you' : p?.name ?? '')], 'bad');
+      if (m.id === id) { ui.untoast(); buzz([60, 50, 180]); ui.peek(null); game.sm = null; game.watching = m.by; ui.call('Found', `${nameOf(m.by)} got you${room.cfg.mode === 'infection' ? '. You are about to become a seeker.' : '.'}`, 'red'); } else if (m.by === id) buzz(70), ui.call('Found you', p?.name, 'gold', 1800); if (m.id === id) return; game.caught(m); return ui.feed([el('b', nameOf(m.by)), ' found ', el('b', m.id === id ? 'you' : p?.name ?? '')], 'bad');
     }
     case 'safe': if (m.id === id) { sound.good(); ui.call('Home safe', '+200', 'gold'); } else sound.bell(1); return ui.feed([el('b', nameOf(m.id)), ' made it home']);
     case 'spot': return game.world.openSpot(m.spot);
@@ -126,7 +134,7 @@ function onEvent(m) {
     case 'searching': searching = m.spot; searchAt = now(); return;
     case 'searched': searching = null; return;
     case 'checked': searching = null; checked.set(m.spot, now() + m.for); return game.mark(m.spot, m.for);
-    case 'rattle': game.shake = 0.9; return ui.call('They are opening it', '', 'red', 900);
+    case 'rattle': game.shake = 0.9; buzz([40, 40, 40]); return ui.call('They are opening it', '', 'red', 900);
     case 'full': return ui.toast('Someone is already in there.');
     case 'hush': return ui.call('They are listening', input.touch ? 'Hold your breath' : 'Hold Space', 'red', m.for * 1000);
     case 'listening': sound.listenStart(); return ui.call('Listening…', 'Stand still', '', LISTEN.wait * 1000);

@@ -2,6 +2,9 @@
 export const PROTOCOL = 1;
 export const MAX_PLAYERS = 10;
 export const PHASE = { LOBBY: 'lobby', LOAD: 'load', HIDE: 'hide', SEEK: 'seek', END: 'end' };
+/** A short public mark for a player's private key, so a room can recognise someone who comes back without telling others the key. */
+export function tagOf(key) { if (!key) return ''; let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < key.length; i++) { const c = key.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36); }
+export const REVEAL = { most: 2, each: 2.9, after: 1.3 }; // when time is up the camera visits this many survivors, for this long each
 export const TIME = { quick: 14, load: 30, hide: 28, seek: [120, 180, 240, 300], end: 16, baseOpens: 0.45, nervous: 40 };
 export const SPEED = { hide: { walk: 2.7, run: 5.0, crouch: 1.45 }, seek: { walk: 3.0, run: 5.35, crouch: 1.6 } };
 export const STAMINA = { hide: 4.5, seek: 6, back: 0.34, lock: 1.2 }; // seconds of running, share regained per second, pause after running dry

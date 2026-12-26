@@ -93,13 +93,13 @@ export class UI {
     const k = JSON.stringify(map); if (k === this.pk) return; this.pk = k; for (const b of $$('#pad [data-act]')) { const m = map[b.dataset.act]; b.hidden = !m; if (!m) continue; $('span', b).textContent = m[0]; $('use', b).setAttribute('href', `#i-${m[1]}`); for (const c of ['hot', 'kill', 'lit', 'dead']) b.classList.toggle(c, (m[2] ?? '').includes(c)); }
   }
 
-  results(m, me, room) {
+  results(m, me, room, secs = TIME.end) {
     const mine = m.rows.find((r) => r.id === me), name = (id) => m.rows.find((r) => r.id === id)?.name ?? 'someone'; const n = m.away, t = m.hiders;
     $('#rhead').textContent = !n ? 'Everyone was found' : n === t ? (t === 1 ? 'Never found' : 'Nobody was found') : n === 1 ? `${m.rows.find((r) => !r.seek && r.survived)?.name} got away` : `${n} of ${t} got away`;
     const loud = [...m.rows].sort((a, b) => b.whistles - a.whistles)[0], last = m.rows.filter((r) => r.found != null).sort((a, b) => b.found - a.found)[0];
     $('#rsub').textContent = [mine ? (mine.seek ? `You found ${mine.finds}.` : mine.safe ? 'You made it home.' : mine.survived ? 'You were never found.' : `You lasted ${mmss(mine.found)}.`) : '', !n && last && last.id !== me ? `${last.name} held out longest.` : '', loud?.whistles > 1 ? `${loud.name} whistled ${loud.whistles} times.` : ''].filter(Boolean).join(' ');
     const story = (r) => (r.seek ? (r.finds ? `Seeker, found ${r.finds}` : 'Seeker, found nobody') : r.safe ? 'Made it home' : r.survived ? (r.in ? `Never found. Was ${inSpot(r.in)}` : 'Never found') : `Found by ${name(r.by)}${r.in ? `, last hid ${inSpot(r.in)}` : ''}`);
-    $('#rows').replaceChildren(...m.rows.map((r) => el('li', { class: r.id === me ? 'me' : null }, face(r.av), el('b', {}, r.name), el('span', {}, story(r)), el('small', {}, `+${r.round}`), el('strong', {}, String(r.score))))); this.rend = performance.now() + TIME.end * 1000; this.rnext = getMap(m.next).name; this.resultHost(room, me); this.show('results');
+    $('#rows').replaceChildren(...m.rows.map((r) => el('li', { class: r.id === me ? 'me' : null }, face(r.av), el('b', {}, r.name), el('span', {}, story(r)), el('small', {}, `+${r.round}`), el('strong', {}, String(r.score))))); this.rend = performance.now() + secs * 1000; this.rnext = getMap(m.next).name; this.resultHost(room, me); this.show('results');
   }
   resultHost(room, me) { const h = room.host === me && !room.open; $('#tolobby').hidden = $('#again').hidden = !h; }
   resultTick() { if (this.screen === 'results') $('#rnext').textContent = `Next: ${this.rnext}, in ${Math.max(0, Math.ceil((this.rend - performance.now()) / 1000))}`; }

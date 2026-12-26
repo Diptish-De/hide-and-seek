@@ -49,6 +49,7 @@ class Host extends Link {
   constructor(want, code = makeCode(), open = false, past = null) {
     super(); this.code = code; this.want = want; this.conns = new Map(); this.peers = []; this.gen = past?.gen ?? 0; this.scores = new Map(past?.players.filter((p) => !p.bot).map((p) => [p.id, p.score]));
     this.room = new Room({ code, open, cfg: past?.cfg ?? { map: want.map ?? 'house', ...(open ? { map: MAP_IDS[(Math.random() * MAP_IDS.length) | 0], fill: 7 } : {}) }, send: (id, m) => { if (id === this.me) { if (m.t === 'room') this.state = m; return queueMicrotask(() => !this.closed && !this.next && this.emit(m)); } const c = this.conns.get(id); if (c?.open && (m.t !== 's' || (c.dataChannel?.bufferedAmount ?? 0) < 60000)) c.send(m); } });
+    if (past) for (const [tag, s] of [...(past.past ?? []), ...past.players.filter((p) => p.tag && p.score).map((p) => [p.tag, p.score])]) this.room.past.set(tag, s);
     this.me = this.room.nextId; this.emit(this.hello(this.me)); this.inherit(this.room.join({ name: want.name, av: want.av, key: KEY }), past?.me);
     // Timers slow to a crawl in background tabs; a worker's do not.
     const w = (this.clock = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 50)'], { type: 'text/javascript' })))); let last = performance.now();

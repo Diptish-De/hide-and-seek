@@ -2,7 +2,7 @@
 // and time, and gives it a send(id, message) function.
 import { getMap, MAP_IDS } from './maps/index.js';
 import { Level, RADIUS, STEP, STAND, CROUCH, EYE, EYE_CROUCH } from './level.js';
-import { MAX_PLAYERS, PHASE, TIME, SPEED, BREATH, NOISE, TAG, SEARCH, LISTEN, PEBBLES, WHISTLE_COOL, SAFE_RANGE, POINTS, MODES, SAY, EMOTES, CAST, F, autoSeekers, cleanName } from './rules.js';
+import { MAX_PLAYERS, PHASE, TIME, SPEED, BREATH, NOISE, TAG, SEARCH, LISTEN, PEBBLES, WHISTLE_COOL, SAFE_RANGE, POINTS, MODES, SAY, EMOTES, CAST, F, REVEAL, autoSeekers, cleanName, tagOf } from './rules.js';
 import { Bot, BOT_NAMES } from './bots.js';
 
 const levels = new Map();
@@ -17,7 +17,7 @@ export class Room {
     this.t = 0; this.phase = PHASE.LOBBY; this.ends = 0; this.round = 0; this.seq = 0; this.nextId = 1;
     this.players = new Map(); this.host = null; this.checked = new Map(); this.throws = [];
     this.cfg = { map: 'house', mode: 'classic', seekers: 0, fill: 6, time: 180, ...cfg };
-    this.level = null; this.snapAt = 0; this.empty = 0;
+    this.level = null; this.snapAt = 0; this.empty = 0; this.past = new Map(); // scores of people who left, by tag
   }
 
   // ---- people ----
@@ -34,7 +34,8 @@ export class Room {
     const back = key && this.list.find((p) => p.key === key && !p.bot);
     if (back) { back.gone = 0; back.ready = false; this.announce(); this.sync(back); return back; }
     if (this.humans.length >= MAX_PLAYERS) return 'full';
-    const p = this.add({ name: this.unique(cleanName(name) || `${this.pick(NICK)} ${this.pick(NOUN)}`), av: CAST.includes(av) ? av : this.pick(CAST), key });
+    const p = this.add({ name: this.unique(cleanName(name) || `${this.pick(NICK)} ${this.pick(NOUN)}`), av: CAST.includes(av) ? av : this.pick(CAST), key, tag: tagOf(key) });
+    if (this.past.has(p.tag)) { p.score = this.past.get(p.tag); this.past.delete(p.tag); }
     if (!this.host) this.host = p.id;
     const twin = this.phase === PHASE.LOBBY && this.list.find((b) => b.bot && b.av === p.av); if (twin) { const free = CAST.filter((c) => !this.list.some((x) => x.av === c)); if (free.length) twin.av = this.pick(free); } // people look like nobody else
     if (this.phase === PHASE.LOBBY) { this.fillBots(); if (this.open && !this.ends) this.ends = this.t + TIME.quick; } else if (this.phase === PHASE.LOAD || this.phase === PHASE.HIDE) {
@@ -43,11 +44,13 @@ export class Room {
     }
     this.announce(); this.sync(p); return p;
   }
+  /** Take someone off the list, but remember their score in case they come back. */
+  forget(p) { this.players.delete(p.id); if (!p.bot && p.key && p.score) { this.past.delete(p.tag); this.past.set(p.tag, p.score); if (this.past.size > 30) this.past.delete(this.past.keys().next().value); } }
   /** Someone's connection dropped. They keep their place for a little while. */
   drop(id) { const p = this.players.get(id); if (!p) return; p.gone = this.t + 0.001; p.holding = false; if (this.phase === PHASE.LOBBY) return this.leave(id); this.passHost(); this.announce(); }
   leave(id) {
     const p = this.players.get(id); if (!p) return;
-    this.players.delete(id); for (const q of this.players.values()) q.seenBy.delete(id);
+    this.forget(p); for (const q of this.players.values()) q.seenBy.delete(id);
     this.passHost(); if (this.phase === PHASE.LOBBY) this.fillBots(); this.announce();
   }
   passHost() { const h = this.players.get(this.host); if (!h || h.gone) this.host = this.humans[0]?.id ?? null; }
@@ -66,8 +69,8 @@ export class Room {
   tell(id, m) { const p = this.players.get(id); if (p && !p.bot && !p.gone) this.send(id, m); }
   all(m, f) { for (const p of this.players.values()) if (!p.bot && !p.gone && (!f || f(p))) this.send(p.id, m); }
   state() {
-    return { t: 'room', code: this.code, open: this.open, host: this.host, cfg: this.cfg, phase: this.phase, left: this.ends ? r2(Math.max(0, this.ends - this.t)) : null, round: this.round, baseIn: r2(this.baseAt - this.t || 0),
-      players: this.list.map((p) => ({ id: p.id, name: p.name, av: p.av, bot: !!p.bot, role: p.role, score: p.score, gone: !!p.gone, ready: p.ready })) };
+    return { t: 'room', code: this.code, open: this.open, host: this.host, cfg: this.cfg, phase: this.phase, left: this.ends ? r2(Math.max(0, this.ends - this.t)) : null, round: this.round, baseIn: r2(this.baseAt - this.t || 0), past: [...this.past],
+      players: this.list.map((p) => ({ id: p.id, name: p.name, av: p.av, bot: !!p.bot, role: p.role, score: p.score, tag: p.tag, gone: !!p.gone, ready: p.ready })) };
   }
   announce() { this.all(this.state()); }
   sync(p) { this.tell(p.id, { t: 'you', id: p.id, ...this.pose(p), pebbles: p.pebbles, spot: p.spot }); for (const [id, until] of this.checked) this.tell(p.id, { t: 'ev', k: 'checked', spot: id, for: until - this.t }); }
@@ -110,9 +113,9 @@ export class Room {
   }
 
   // ---- phases ----
-  toLobby() { this.phase = PHASE.LOBBY; this.ends = 0; for (const p of this.list) { p.role = 'wait'; p.spot = null; if (p.gone) this.players.delete(p.id); } this.fillBots(); this.announce(); }
+  toLobby() { this.phase = PHASE.LOBBY; this.ends = 0; for (const p of this.list) { p.role = 'wait'; p.spot = null; if (p.gone) this.forget(p); } this.fillBots(); this.announce(); }
   begin() {
-    for (const p of this.list) if (p.gone) this.players.delete(p.id);
+    for (const p of this.list) if (p.gone) this.forget(p);
     this.passHost(); this.fillBots();
     if (this.players.size < 2) { this.cfg.fill = Math.max(this.cfg.fill, 4); this.fillBots(); }
     const changed = this.level?.id !== this.cfg.map; this.level = levelOf(this.cfg.map); this.level.nav; this.round++;
@@ -139,8 +142,9 @@ export class Room {
     const len = this.t - this.seekStart, hid = this.list.filter((p) => !p.wasSeek && p.role !== 'wait'), away = hid.filter((p) => p.survived).length;
     const row = (p) => ({ id: p.id, name: p.name, av: p.av, bot: !!p.bot, seek: !!p.wasSeek, finds: p.finds, whistles: p.whistles, round: p.round, score: p.score, survived: p.survived, safe: !!p.safeAt, found: p.foundAt == null ? null : r2(p.foundAt - this.seekStart), by: p.foundBy, in: p.hidIn });
     const rows = this.list.filter((p) => p.role !== 'wait').map(row).sort((a, b) => b.round - a.round);
+    const show = this.list.filter((p) => p.survived && !p.safeAt && p.role === 'hide').sort((a, b) => (b.spot != null) - (a.spot != null) || !!a.bot - !!b.bot || b.round - a.round).slice(0, REVEAL.most).map((p) => ({ id: p.id, spot: p.spot, x: r2(p.x), y: r2(p.y), z: r2(p.z), yaw: r2(p.yaw) }));
     if (this.open) { const o = MAP_IDS.filter((m) => m !== this.cfg.map); if (this.round % 2 === 0) this.cfg.map = this.pick(o); }
-    this.go(PHASE.END, TIME.end); this.all({ t: 'result', why, won: away ? 'hide' : 'seek', len: r2(len), away, hiders: hid.length, rows, next: this.cfg.map });
+    this.go(PHASE.END, TIME.end + show.length * REVEAL.each); this.all({ t: 'result', show, why, won: away ? 'hide' : 'seek', len: r2(len), away, hiders: hid.length, rows, next: this.cfg.map });
   }
 
   // ---- movement ----

@@ -135,3 +135,5 @@ dialog { margin: auto; width: min(540px, calc(100vw - 24px)); max-height: calc(1
 @media (orientation: portrait) and (max-width: 420px) { #pegs:has(> :nth-child(9)) :is(span, img) { width: 25px; height: 25px; } #pegs:has(> :nth-child(9)) { gap: 3px; } }
 #hud:not([hidden]) ~ #toast { bottom: auto; top: 34%; }
 @media (max-width: 340px) { .go form { gap: 7px; } #code { width: 74px; font-size: 18px; } .go form button { padding: 9px 12px; } .go > button:not(.big) i { display: none; } }
+@media (orientation: portrait) { .touch #prompt { bottom: max(40%, calc(var(--b) + 296px)); } }
+@media (orientation: portrait) and (max-height: 600px) { #hud:not([hidden]) ~ #toast { top: 22%; } }
