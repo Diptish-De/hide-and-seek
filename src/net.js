@@ -3,7 +3,7 @@ import { Room } from '../shared/room.js';
 import { PROTOCOL, makeCode } from '../shared/rules.js';
 import { MAP_IDS } from '../shared/maps/index.js';
 
-const PREFIX = 'hush1-', SLOTS = 6;
+const PREFIX = 'hush1-', SLOTS = 6, SILENCE = 20000; // a guest who comes back later than that gets their place back by dialling again
 const KEY = (() => { let k = sessionStorage.getItem('hush.key'); if (!k) { k = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join(''); sessionStorage.setItem('hush.key', k); } return k; })();
 
 let serverUp;
@@ -53,7 +53,7 @@ class Host extends Link {
     this.me = this.room.nextId; this.emit(this.hello(this.me)); this.inherit(this.room.join({ name: want.name, av: want.av, key: KEY }), past?.me);
     // Timers slow to a crawl in background tabs; a worker's do not.
     const w = (this.clock = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 50)'], { type: 'text/javascript' })))); let last = performance.now();
-    w.onmessage = () => { const n = performance.now(), dt = Math.min(0.25, (n - last) / 1000); last = n; this.room.tick(dt); if (n > (this.beat ?? 0)) { this.beat = n + 2000; for (const c of this.conns.values()) if (c.open) c.send({ t: 'hi' }); } }; // so guests notice if we vanish
+    w.onmessage = () => { const n = performance.now(), dt = Math.min(0.25, (n - last) / 1000); if (n - last > 3000) for (const c of this.conns.values()) c.seen = n; last = n; this.room.tick(dt); if (n > (this.beat ?? 0)) { this.beat = n + 2000; for (const c of [...this.conns.values()]) { if (c.open) c.send({ t: 'hi' }); if (c.beats && n - c.seen > SILENCE) { c.bye(); c.close(); } } } }; // both sides notice if the other vanishes
   }
   solo() { this.alone = true; return this; }
   hello(id) { return { t: 'joined', code: this.code, id, open: this.room?.open ?? false, by: this.me, gen: this.gen }; }
@@ -63,13 +63,13 @@ class Host extends Link {
     peer.on('connection', (c) => {
       let me = null, tokens = 90, at = performance.now();
       c.on('data', (m) => {
-        const now = performance.now(); tokens = Math.min(90, tokens + ((now - at) / 1000) * 45); at = now; if (--tokens < 0 || !m || typeof m !== 'object') return;
+        const now = performance.now(); c.seen = now; if (m?.t === 'hi') { c.beats = true; return; } tokens = Math.min(90, tokens + ((now - at) / 1000) * 45); at = now; if (--tokens < 0 || !m || typeof m !== 'object') return;
         if (me) return this.room.msg(me.id, m); if (m.t !== 'join') return;
         const no = (why) => { c.send({ t: 'sorry', why }); setTimeout(() => c.close(), 400); }; if (m.v !== PROTOCOL) return no('version');
         const key = typeof m.key === 'string' && m.key.length >= 8 && m.key.length < 64 ? m.key : undefined, old = key && this.room.list.find((p) => p.key === key), id = old ? old.id : this.room.nextId; if (old?.id === this.me) return no('self');
         this.conns.set(id, c); this.met = true; c.send(this.hello(id)); const p = this.room.join({ name: m.name, av: m.av, key }); if (typeof p === 'string') { this.conns.delete(id); return no(p); } me = p; if (m.gen === this.gen) this.inherit(p, m.was);
       });
-      const bye = () => { if (me && this.conns.get(me.id) === c) { this.conns.delete(me.id); this.room.drop(me.id); me = null; } }; c.on('close', bye); c.on('error', bye);
+      const bye = () => { if (me && this.conns.get(me.id) === c) { this.conns.delete(me.id); this.room.drop(me.id); me = null; } }; c.bye = bye; c.on('close', bye); c.on('error', bye);
       c.on('iceStateChanged', (s) => { if (s === 'failed' || s === 'closed') bye(); });
     });
     if (!this.awake) { this.awake = () => { if (document.hidden) this.hidAt = performance.now(); else if (this.met && performance.now() - (this.hidAt ?? Infinity) > 5000) setTimeout(() => this.follow(), 1500); }; document.addEventListener('visibilitychange', this.awake); }
@@ -126,7 +126,7 @@ function dial(peer, code, want, patience = 12000, extra = {}) {
     peer.on('error', err); c.on('open', () => c.send({ t: 'join', v: PROTOCOL, name: want.name, av: want.av, key: KEY, ...extra }));
     c.on('data', (m) => { if (m.t === 'sorry') { if (done) { g.closed = true; g.lost(m.why); } else fail(m.why); return; } if (m.t === 'joined' && !done) { done = true; clearTimeout(late); peer.off('error', err); ok(g); } g.heard(m); g.seen = performance.now(); g.missed = 0; if (m.t !== 'hi') g.emit(m); });
     const lost = () => { if (done) g.recover(false); else fail('blocked'); }; c.on('close', lost); c.on('iceStateChanged', (s) => { if (s === 'failed') lost(); });
-    g.watch = setInterval(() => { if (g.closed || g.moving) clearInterval(g.watch); else if (done && performance.now() - g.seen > 7000 && ++g.missed > 1) lost(); }, 1500);
+    g.watch = setInterval(() => { if (g.closed || g.moving) return clearInterval(g.watch); if (done && c.open) c.send({ t: 'hi' }); if (done && performance.now() - g.seen > 7000 && ++g.missed > 1) lost(); }, 1500);
   });
 }
 async function p2p(want) {

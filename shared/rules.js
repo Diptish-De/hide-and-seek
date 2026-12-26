@@ -1,5 +1,5 @@
 // Every number that shapes a round lives here; client, server and bots all read it.
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 export const MAX_PLAYERS = 10;
 export const PHASE = { LOBBY: 'lobby', LOAD: 'load', HIDE: 'hide', SEEK: 'seek', END: 'end' };
 /** A short public mark for a player's private key, so a room can recognise someone who comes back without telling others the key. */

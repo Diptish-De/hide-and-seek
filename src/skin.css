@@ -54,3 +54,10 @@ dialog { background: var(--chalk); color: var(--ink); border: 4px solid var(--in
 #pad .stick { border: 4px solid var(--ink); background: rgb(255 255 255 / .35); opacity: .75; } #pad .stick i { background: #fff; border: 3px solid var(--ink); } #pad .stick.run { border-color: var(--ink); background: rgb(255 201 40 / .6); } .acts [data-act=breath]::before { background: conic-gradient(var(--sky) calc(var(--v, 1) * 1turn), var(--ink) 0) !important; } .acts [data-act=breath].lit::before { background: conic-gradient(var(--red) calc(var(--v, 1) * 1turn), var(--ink) 0) !important; }
 @media (orientation: portrait) { #menu { background: linear-gradient(transparent 40%, rgb(35 26 38 / .35)); } .mark { font-size: 26vw; } #load h2, #rhead { -webkit-text-stroke-width: 9px; } }
 @media (prefers-reduced-motion: reduce) { #call.on, .mark i { animation: none; } }
+/* messages, faces and the big call each keep their own space on small screens */
+@media (orientation: portrait) { #call { top: max(24%, calc(var(--t) + 196px)); } }
+@media (orientation: portrait) and (max-width: 420px) { #pegs:has(> :nth-child(9)) .found::after { top: 10px; left: -1px; right: -1px; height: 4px; } }
+@media (orientation: landscape) and (max-height: 520px) { #feed { top: calc(var(--t) + 92px); max-width: 28vw; font-size: 14px; } .go form { min-width: 0; gap: 6px; } #code { flex: 1 1 40px; width: 40px; min-width: 0; padding-inline: 4px; text-align: center; } }
+@media (max-width: 340px) { .who input { font-size: 21px; } .go > .big i { display: none; } }
+@media (orientation: landscape) and (max-height: 520px) { .go form label { display: none; } .go form { padding-left: 10px; } #code { letter-spacing: .06em; } #call { top: 40%; } }
+@media (max-width: 384px) { .go i, .go > .big i { display: none; } }

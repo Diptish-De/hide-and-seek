@@ -95,3 +95,6 @@ test('hitting a disguise finds the hider; hitting a decoy only uses it up', () =
   const n = room.decoys.length, [, x, y, z] = room.decoys[0]; put(s, x, y, z); room.msg(s.id, { t: 'tag' }); assert.equal(room.decoys.length, n - 1); assert.equal(h.role, 'hide'); assert.equal(g.got(h.id, (m) => m.k === 'dud').length, 1); g.run(1);
   const b = openFloor(g); put(h, b.x, b.y, b.z); h.flags = F.box | F.crouch; put(s, b.x + Math.sin(b.yaw), b.y, b.z + Math.cos(b.yaw), b.yaw + Math.PI); room.msg(s.id, { t: 'tag' }); assert.equal(h.role, 'out'); assert.equal(h.hidIn, 'disguise'); assert.equal(g.got(s.id, (m) => m.k === 'found')[0].box, 1);
 });
+test('several seekers count side by side on open floor on every map', () => {
+  for (const map of ['house', 'school', 'park', 'depot', 'museum']) { const g = start({ map, seekers: 3 }, 5), s = g.ps.filter((p) => p.role === 'seek'); assert.equal(s.length, 3); for (const p of s) assert.ok(g.room.level.free(p.x, p.y, p.z, 1.7), map); for (const a of s) for (const b of s) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 0.5, `${map}: seekers overlap`); }
+});

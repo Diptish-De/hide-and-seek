@@ -10,7 +10,7 @@ const mmss = (s) => { s = Math.max(0, Math.ceil(s)); return `${(s / 60) | 0}:${S
 
 export const SORRY = {
   nocode: 'No room has that code. Check the letters, or ask for a new one.', full: `That room already has ${MAX_PLAYERS} people.`, busy: 'Every public room is full right now. Try again in a minute.', offline: 'Could not reach the game. Check your connection.',
-  blocked: 'Could not connect to that player. Their network or yours may block direct connections; try another Wi-Fi or mobile data.', version: 'This page is out of date. Reload it and try again.', dropped: 'The connection was lost.', hostleft: 'The person hosting the room left, so it closed.', self: 'You are already in this room in another tab.', crash: 'The room stopped working. Sorry about that.', kicked: 'The host removed you from the room.',
+  blocked: 'Could not connect to that player. Their network or yours may block direct connections; try another Wi-Fi or mobile data.', version: 'One of you has an older version of the game open. Reload the page on both devices and try again.', dropped: 'The connection was lost.', hostleft: 'The person hosting the room left, so it closed.', self: 'You are already in this room in another tab.', crash: 'The room stopped working. Sorry about that.', kicked: 'The host removed you from the room.',
 };
 
 export class UI {

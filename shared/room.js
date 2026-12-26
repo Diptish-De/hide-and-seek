@@ -124,7 +124,7 @@ export class Room {
     const order = this.list.map((p) => ({ p, w: p.seeks + this.rand() * 0.9 })).sort((a, b) => a.w - b.w).map((o) => o.p);
     order.forEach((p, i) => { this.fresh(p); p.role = i < k ? 'seek' : 'hide'; if (i < k) p.seeks++; p.wasSeek = i < k; p.ready = !!p.bot; });
     const base = this.level.base;
-    order.filter((p) => p.role === 'seek').forEach((p, i) => Object.assign(p, { x: base.x + i * 0.6 * Math.cos(base.yaw), y: base.y, z: base.z - i * 0.6 * Math.sin(base.yaw), yaw: base.yaw, pitch: 0 }));
+    order.filter((p) => p.role === 'seek').forEach((p, i) => Object.assign(p, this.beside(base, i), { yaw: base.yaw, pitch: 0 }));
     order.filter((p) => p.role === 'hide').forEach((p, i) => this.place(p, i));
     this.go(PHASE.LOAD, changed ? TIME.load : 6);
     this.list.forEach((p) => this.sync(p));
@@ -137,6 +137,15 @@ export class Room {
       if (out.some((d) => Math.hypot(d[1] - x, d[3] - z) < 4 && Math.abs(d[2] - y) < 1.5) || L.spots.some((s) => Math.hypot(s.ox - x, s.oz - z) < 0.9 && Math.abs(s.y - y) < 1.5)) continue;
       out.push([out.length + 1, r2(x), r2(y), r2(z), r2(this.rand() * 6.28)]);
     }
+  }
+  /** Room for several people to count: the first on the spot, the rest on open floor next to them. */
+  beside(b, i) {
+    const L = this.level, got = [{ x: b.x, y: b.y, z: b.z }];
+    for (const r of [0.75, 1.1, 1.5, 2]) for (let k = 0; k < 16 && got.length <= i; k++) {
+      const t = b.yaw + Math.PI / 2 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 8), q = { x: b.x + Math.sin(t) * r, y: b.y, z: b.z + Math.cos(t) * r };
+      if (got.every((o) => Math.hypot(o.x - q.x, o.z - q.z) > 0.65) && L.free(q.x, q.y, q.z, 1.7) && L.sees(b.x, b.y + 1, b.z, q.x, q.y + 1, q.z) && Math.abs(L.ground(q.x, q.z, q.y + 0.3) - b.y) < 0.1) got.push(q);
+    }
+    return got[i] ?? got[0];
   }
   place(p, i) { const s = this.level.spawns[i % this.level.spawns.length]; Object.assign(p, { x: s.x, y: s.y, z: s.z, yaw: s.yaw, pitch: 0 }); }
   go(phase, secs) {

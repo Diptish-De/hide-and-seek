@@ -71,7 +71,7 @@ export class Game {
     const r = (this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })); r.toneMapping = TONE; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false; setAnisotropy(Math.min(8, r.capabilities.getMaxAnisotropy()));
     this.qname = localStorage.getItem('hush.quality') || 'auto'; this.setQuality(this.qname); this.cam = new THREE.PerspectiveCamera(70, 1, 0.05, 240); this.scale = 1;
     this.actors = new Map(); this.me = 0; this.on = () => {}; this.mode = 'menu'; this.marks = new Map(); this.bits = []; this.p = { x: 0, y: 0, z: 0, vy: 0 }; this.yaw = 0; this.pitch = 0; this.shake = 0; this.offset = null; this.fps = 60;
-    addEventListener('resize', () => this.resize()); canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.on('lostgl'); });
+    addEventListener('resize', () => { this.stale = true; if (!this.world) this.resize(); }); canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.on('lostgl'); });
   }
   setQuality(name) { this.qname = name; localStorage.setItem('hush.quality', name); this.q = QUALITY[name === 'auto' ? guessQuality(this.r.getContext(), this.input.touch) : name]; this.r.shadowMap.enabled = this.q.shadows > 0; this.scale = 1; this.post = new Post(this.r, this.q); if (this.world) { const id = this.world.map.id; this.world.dispose(); this.world = null; return this.loadMap(id).then(() => this.actors.forEach((a) => { this.scene.add(a.root); })); } }
 
@@ -151,7 +151,8 @@ export class Game {
 
   // ---- every frame ----
   frame(dt) {
-    if (!this.world) return; this.r.info.reset(); dt = Math.min(dt, 0.1); this.time = (this.time ?? 0) + dt; const T = performance.now() / 1000 + (this.offset ?? 0) - DELAY;
+    if (!this.world) return; if (this.stale) { this.stale = false; this.resize(); } // resizing clears the picture, so only do it right before drawing
+    this.r.info.reset(); dt = Math.min(dt, 0.1); this.time = (this.time ?? 0) + dt; const T = performance.now() / 1000 + (this.offset ?? 0) - DELAY;
     const playing = this.mode === 'play'; if (playing) this.control(dt);
     for (const [id, a] of this.actors) if (id !== this.me || this.star === a) a.update(dt, T);
     if (playing) { this.self(dt); this.view(dt); } else this.stage?.(dt);
@@ -160,7 +161,7 @@ export class Game {
   }
   pace(dt) { // drop resolution before dropping frames
     if (document.hidden || dt > 0.09) return; this.fps += (1 / Math.max(dt, 0.001) - this.fps) * 0.04; this.hold = (this.hold ?? 3) - dt; if (this.hold > 0) return;
-    const s = this.scale; if (this.fps < 42 && s > 0.55) this.scale = Math.max(0.55, s - 0.12); else if (this.fps > 57 && s < 1) this.scale = Math.min(1, s + 0.06); if (s !== this.scale) { this.resize(); this.hold = 2.5; } else this.hold = 1;
+    const s = this.scale; if (this.fps < 42 && s > 0.55) this.scale = Math.max(0.55, s - 0.12); else if (this.fps > 57 && s < 1) this.scale = Math.min(1, s + 0.06); if (s !== this.scale) { this.stale = true; this.hold = 2.5; } else this.hold = 1;
   }
   things(dt) {
     for (let i = this.bits.length - 1; i >= 0; i--) {
@@ -218,7 +219,7 @@ export class Game {
     else if (seekerLive) {
       const crouch = this.flags & F.crouch, h = crouch ? EYE_CROUCH : EYE; this.eyeH = damp(this.eyeH ?? h, h, 12, dt); this.eyeY = damp(this.eyeY ?? p.y, p.y, 20, dt); if (Math.abs(this.eyeY - p.y) > 1) this.eyeY = p.y; const bob = Math.min(1, (this.speed ?? 0) / 4); this.phaseB = (this.phaseB ?? 0) + dt * (this.speed ?? 0) * 2.25;
       c.position.set(p.x + Math.cos(this.yaw) * Math.sin(this.phaseB) * 0.022 * bob, this.eyeY + this.eyeH + Math.abs(Math.cos(this.phaseB)) * 0.035 * bob, p.z - Math.sin(this.yaw) * Math.sin(this.phaseB) * 0.022 * bob); this.lunge = Math.max(0, (this.lunge ?? 0) - dt * 4); const l = Math.sin(this.lunge * Math.PI) * 0.16; c.position.x += Math.sin(this.yaw) * l; c.position.z += Math.cos(this.yaw) * l; c.rotation.set(this.pitch - l * 0.35, this.yaw + Math.PI, 0, 'YXZ'); this.first = true; fov += this.flags & F.run && this.speed > 4 ? 6 : 0;
-    } else if (this.role === 'seek') { const b = this.level.base, t = this.time * 0.09, a = b.yaw + Math.PI * 0.72 + Math.sin(t) * 0.35, L = this.level, y = p.y + 1.45, d = Math.max(0.5, L.ray(p.x, y, p.z, Math.sin(a), 0.05, Math.cos(a), 2) - 0.25); c.position.set(p.x + Math.sin(a) * d, y + 0.12, p.z + Math.cos(a) * d); c.lookAt(p.x, p.y + 1.24, p.z); fov = 52; }
+    } else if (this.role === 'seek') { const b = this.level.base, L = this.level, y = p.y + 1.35, room = (a) => Math.max(0.5, L.ray(p.x, y, p.z, Math.sin(a), 0.05, Math.cos(a), 2.6) - 0.3); const at = `${this.map.id}${p.x}${p.z}`; if (this.countAt !== at) { this.countAt = at; this.countYaw = [0.7, -0.7, 1.05, -1.05, 1.5, -1.5, 2.2, -2.2].map((o) => [b.yaw + o, Math.min(room(b.yaw + o - 0.15), room(b.yaw + o + 0.15)) - Math.abs(o) * 0.25]).sort((m, n) => n[1] - m[1])[0][0]; } const a = this.countYaw + Math.sin(this.time * 0.3) * 0.13, d = room(a); c.position.set(p.x + Math.sin(a) * d, y + 0.12, p.z + Math.cos(a) * d); c.lookAt(p.x, p.y + 1.24, p.z); fov = 52; }
     else { const crouch = this.flags & F.crouch; this.behind(dt, p.x, p.y, p.z, crouch, this.portrait ? 2.9 : 2.5, this.portrait ? 0.3 : 0.5); c.rotation.set(this.pitch, this.yaw + Math.PI, 0, 'YXZ'); this.focus = V(p.x, p.y, p.z); fov += this.flags & F.run && this.speed > 4 ? 5 : 0; }
     if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt * 2.2); const k = this.shake * this.shake * 0.05; c.rotation.z += Math.sin(this.time * 47) * k; c.rotation.x += Math.sin(this.time * 39) * k; }
     const f2 = damp(c.fov, fov, 9, dt); if (Math.abs(f2 - c.fov) > 0.01) { c.fov = f2; c.updateProjectionMatrix(); }
