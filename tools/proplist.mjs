@@ -5,7 +5,7 @@ GothicBed_01 ClassicNightstand_01 GothicCabinet_01 GothicCommode_01 ClassicConso
 wooden_bookshelf_worn Shelf_01 electric_stove potted_plant_01 potted_plant_02 potted_plant_04 pachira_aquatica_01 vintage_grandfather_clock_01
 ornate_mirror_01 fancy_picture_frame_01 fancy_picture_frame_02 hanging_picture_frame_01 hanging_picture_frame_02 hanging_picture_frame_03 painted_wooden_cabinet painted_wooden_cabinet_02 modern_wooden_cabinet
 vintage_cabinet_01 desk_lamp_arm_01 Chandelier_02 modern_ceiling_lamp_01 ceiling_fan wicker_basket_01 Ottoman_01 chess_set
-chinese_screen_panels vintage_suitcase marble_bust_01 tea_set_01 vintage_microwave book_encyclopedia_set_01 decorative_book_set_01 wall_clock vintage_day_bed Rockingchair_01 drawer_cabinet
+chinese_screen_panels vintage_suitcase marble_bust_01 tea_set_01 vintage_microwave book_encyclopedia_set_01 wall_clock vintage_day_bed Rockingchair_01 drawer_cabinet
 SchoolChair_01 SchoolDesk_01 standing_chalkboard_01 metal_office_desk GreenChair_01 steel_frame_shelves_01 steel_frame_shelves_02 steel_frame_shelves_03
 wooden_display_shelves_01 korean_fire_extinguisher_01 WetFloorSign_01 football metal_trash_can industrial_microscope bunsen_burner chemistry_set
 mounted_fluorescent_lights cardboard_box_01 fire_alarm worn_metal_rack plastic_monobloc_chair_01 metal_stool_01 bar_chair_round_01
@@ -21,5 +21,17 @@ const set = (ids, o) => ids.split(' ').forEach((id) => Object.assign(PROPS[id], 
 set('Sofa_01 sofa_02 sofa_03 GothicBed_01 GothicCabinet_01 covered_car chinese_screen_panels vintage_cabinet_01 painted_wooden_cabinet horse_statue_01 gothic_statue', { tex: 1024, tris: 6000 });
 set('dutch_ship_medium', { tex: 1024, tris: 14000 });
 set('shrub_01 shrub_02 shrub_03 shrub_04 fern_02 potted_plant_01 potted_plant_02 potted_plant_04 pachira_aquatica_01', { tris: 5000 });
-set('football', { pick: /01|a$|_a/i });
+set('football', { pick: /_inflated/ });
 set('SchoolChair_01 SchoolDesk_01 dining_chair_02 cardboard_box_01 wooden_crate_01 wooden_crate_02 Barrel_01 Barrel_02 barrel_03 plastic_crate_01 plastic_crate_02 metal_trash_can', { tris: 1800 });
+// Single pieces taken out of Poly Haven sets.
+const from = (src, parts, o = {}) => { for (const [id, pick] of Object.entries(parts)) PROPS[id] = { src, pick, ...o }; };
+from('rock_moss_set_01', { rock_a: /rock01/, rock_b: /rock02/, rock_c: /rock04/ }, { tris: 1800 });
+from('pachira_aquatica_01', { pachira_tall: /_d$/, pachira_mid: /_c$/ }, { tris: 5000 });
+from('metal_trash_can', { bin_rust: /rust/ }, { tris: 2500 });
+from('vintage_suitcase', { suitcase: /_02_/ }, { tris: 2500 });
+from('fern_02', { fern: /_a$/ }, { tris: 2500 });
+from('shrub_02', { shrub_a: /_a$/, shrub_d: /_d$/ }, { tris: 5000 });
+from('modular_airduct_rectangular_01', { duct: /straight|_a$|01$/ }, { tris: 1500 });
+for (const id of ['rock_moss_set_01', 'pachira_aquatica_01', 'metal_trash_can', 'vintage_suitcase', 'fern_02', 'shrub_02', 'shrub_01', 'shrub_03', 'shrub_04', 'modular_airduct_rectangular_01', 'wooden_barrels_01']) delete PROPS[id];
+// Trees and hedging grown with ez-tree (MIT).
+for (const id of ['oak_a', 'oak_b', 'ash_a', 'aspen_a', 'pine_a', 'pine_b', 'bush_a', 'bush_b']) PROPS[id] = { src: 'tree:' + id, tris: 1e6, tex: 512, rooted: true };

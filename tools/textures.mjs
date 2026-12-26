@@ -26,3 +26,10 @@ await Promise.all(SKY.map(async (id) => {
   const f = await (await get(`https://api.polyhaven.com/files/${id}`)).json();
   fs.writeFileSync(`public/sky/${id}.hdr`, Buffer.from(await (await get(f.hdri['1k'].hdr.url)).arrayBuffer()));
 }));
+// Neutral, evenly bright versions of surfaces that maps tint to any colour.
+const NEUTRAL = { white_plaster_02: 205, painted_plaster_wall: 200, quatrefoil_jacquard_fabric: 215, corrugated_iron_02: 190, box_profile_metal_sheet: 190 };
+await Promise.all(Object.entries(NEUTRAL).map(async ([id, target]) => {
+  const src = sharp(`public/tex/${id}_c.webp`).removeAlpha().greyscale(), { channels: [c] } = await src.clone().stats(), k = Math.min(1.35, 30 / Math.max(6, c.stdev));
+  await src.linear(k, target - c.mean * k).webp({ quality: 78 }).toFile(`public/tex/${id}-n_c.webp`);
+  for (const m of ['n', 'r']) if (fs.existsSync(`public/tex/${id}_${m}.webp`)) fs.copyFileSync(`public/tex/${id}_${m}.webp`, `public/tex/${id}-n_${m}.webp`);
+}));

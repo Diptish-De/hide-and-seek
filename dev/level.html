@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf8"><style>body{margin:0;background:#000}canvas{display:block}</style><canvas id="c"></canvas><script type="module">
+import * as THREE from 'three'; import { getMap } from '../shared/maps/index.js'; import { World, QUALITY } from '../src/world.js'; import { Post } from '../src/post.js'; import { Avatar } from '../src/avatar.js'; import { probeLit } from '../src/light.js'; import { setAnisotropy } from '../src/assets.js';
+const q = new URLSearchParams(location.search), map = getMap(q.get('map') || 'house');
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true }); r.setSize(innerWidth, innerHeight); r.toneMapping = THREE.AgXToneMapping; r.toneMappingExposure = (map.exposure ?? 1) * 1.35; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; setAnisotropy(8);
+const Q = QUALITY[q.get('q') || 'high']; const w = await new World(r, map, Q).load();
+const cam = new THREE.PerspectiveCamera(+(q.get('fov') || 68), innerWidth / innerHeight, 0.05, 220);
+window.view = (c) => { const [x, y, z, yaw, pitch] = c.split(',').map(Number); cam.position.set(x, y, z); cam.rotation.set(THREE.MathUtils.degToRad(pitch || 0), THREE.MathUtils.degToRad(yaw + 180), 0, 'YXZ'); return frames(10); };
+for (const a of (q.get('av') || '').split(';').filter(Boolean)) { const [id, ax, ay, az, ayaw, pose] = a.split(','); const v = await Avatar.create(id); v.object.position.set(+ax, +ay, +az); v.object.rotation.y = THREE.MathUtils.degToRad(+ayaw); v.materials.forEach((m) => probeLit(m)); v.update(0.3, { pose: pose || 'idle' }); w.scene.add(v.object); }
+let torch = null; if (q.get('torch')) { const s = torch = new THREE.SpotLight('#fff1d6', 60, 26, 0.42, 0.55, 1.6); w.scene.add(s, s.target); }
+const post = new Post(r, Q); post.set(w.scene, cam); w.update(0.016, cam.position);
+let t = 0; const frames = (n) => new Promise((res) => { const f = () => { r.info.reset(); w.update(0.016, cam.position); if (torch) { torch.position.copy(cam.position); torch.target.position.copy(cam.position).add(new THREE.Vector3(0, 0, -1).applyEuler(cam.rotation)); } post.render(t++); if (--n > 0) requestAnimationFrame(f); else res([r.info.render.calls, r.info.render.triangles]); }; f(); });
+r.info.autoReset = false; window.world = w; await window.view(q.get('cam') || '2,1.6,9,180,0'); window.ready = true;
+</script>
