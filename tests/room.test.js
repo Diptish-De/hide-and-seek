@@ -1,0 +1,76 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { makeRoom } from './helpers.js';
+import { PHASE, TIME, F, cleanName, makeCode, BREATH, SEARCH, LISTEN } from '../shared/rules.js';
+
+const start = (cfg = {}, n = 2, seed = 1) => { // humans only, nobody else in the room
+  const g = makeRoom({ cfg: { map: 'house', fill: 1, ...cfg } }, seed), ps = Array.from({ length: n }, (_, i) => g.room.join({ name: `P${i}`, av: 'otis', key: `k${i}` }));
+  g.room.msg(ps[0].id, { t: 'start' }); ps.forEach((p) => g.room.msg(p.id, { t: 'ready' })); g.run(0.1);
+  const seeker = ps.find((p) => p.role === 'seek'), hiders = ps.filter((p) => p.role === 'hide'); return { ...g, ps, seeker, hiders, hider: hiders[0] };
+};
+const put = (p, x, y, z, yaw = 0) => Object.assign(p, { x, y, z, yaw });
+const toSeek = (g) => { g.run(TIME.hide + 0.1); assert.equal(g.room.phase, PHASE.SEEK); };
+const openFloor = (g) => g.room.level.base;
+
+test('a round runs lobby, load, hide, seek, end and starts again with a new seeker', () => {
+  const g = start({ time: 120 }); const { room } = g; assert.equal(room.phase, PHASE.HIDE); toSeek(g); g.run(121); assert.equal(room.phase, PHASE.END);
+  const res = g.got(g.hider.id, (m) => m.t === 'result')[0]; assert.equal(res.won, 'hide'); assert.equal(res.away, 1); assert.ok(g.hider.score >= 150 + 115);
+  g.run(TIME.end + 0.2); assert.equal(g.hider.role, 'seek'); assert.equal(g.seeker.role, 'hide');
+});
+test('only the host can start or change settings, and nonsense settings are ignored', () => {
+  const g = makeRoom({ cfg: { fill: 1 } }), a = g.room.join({ name: 'A' }), b = g.room.join({ name: 'B' });
+  g.room.msg(b.id, { t: 'start' }); assert.equal(g.room.phase, PHASE.LOBBY); g.room.msg(b.id, { t: 'cfg', map: 'park' }); assert.equal(g.room.cfg.map, 'house');
+  g.room.msg(a.id, { t: 'cfg', map: 'park', mode: 'toString', time: 9, fill: 99, seekers: -4 }); assert.deepEqual([g.room.cfg.map, g.room.cfg.mode, g.room.cfg.time, g.room.cfg.fill, g.room.cfg.seekers], ['park', 'classic', 180, 10, 0]);
+});
+test('junk messages never throw', () => {
+  const g = start(); for (const m of [null, 5, 'x', {}, { t: 'mv' }, { t: 'mv', p: [NaN, 1, 2] }, { t: 'mv', p: 'abc' }, { t: 'enter' }, { t: 'enter', id: 'x' }, { t: 'say', k: '__proto__' }, { t: 'emote', k: {} }, { t: 'throw', yaw: 'a', pitch: null }, { t: 'cfg', mode: {} }, { t: 'me', name: { a: 1 }, av: 7 }, { t: 'kick', id: 999 }]) for (const p of g.ps) g.room.msg(p.id, m);
+  g.run(1);
+});
+test('teleporting and walking through walls is refused, ordinary walking is not', () => {
+  const g = start(), { room, hider: h } = g, x = h.x, z = h.z; room.msg(h.id, { t: 'mv', p: [x + 6, h.y, z], yaw: 0, pitch: 0, f: 0 }); assert.equal(h.x, x); assert.ok(g.got(h.id, (m) => m.t === 'fix').length);
+  const L = room.level, p = { x, y: h.y, z, vy: 0 }; let moved = 0;
+  for (let i = 0; i < 60; i++) { L.move(p, 0.1 * Math.cos(i / 9), 0.1 * Math.sin(i / 9), 0.05); room.tick(0.05); room.msg(h.id, { t: 'mv', p: [p.x, p.y, p.z], yaw: 1, pitch: 0, f: 0 }); moved = Math.hypot(h.x - p.x, h.z - p.z); assert.ok(moved < 0.01, `step ${i}`); }
+});
+test('seekers cannot move or see anyone while hiders hide', () => {
+  const g = start(), s = g.seeker, x = s.x; g.room.msg(s.id, { t: 'mv', p: [x + 0.1, s.y, s.z], f: 0 }); assert.equal(s.x, x); g.run(2);
+  assert.ok(g.got(s.id, (m) => m.t === 's').every((m) => !m.p.length));
+});
+test('seekers are never told where an unseen hider is', () => {
+  const g = start({ map: 'house' }, 3), { room, seeker: s } = g; toSeek(g); const far = room.level.spots.find((q) => Math.hypot(q.ox - s.x, q.oz - s.z) > 6); put(g.hiders[0], far.ox, far.y, far.oz); room.msg(g.hiders[0].id, { t: 'enter', id: far.id }); assert.equal(g.hiders[0].spot, far.id);
+  g.out.set(s.id, []); g.run(3); assert.ok(!g.got(s.id, (m) => m.t === 's').some((m) => m.p.some((r) => r[0] === g.hiders[0].id)));
+  assert.ok(!g.got(s.id, (m) => m.t === 'spot').length); assert.ok(g.got(g.hiders[1].id, (m) => m.t === 's').at(-1).p.some((r) => r[0] === g.hiders[0].id && r[6] & F.spot));
+});
+test('tagging needs reach, aim and a clear line', () => {
+  const g = start({}, 3), { room, seeker: s, hider: h } = g, b = { ...openFloor(g) }; toSeek(g); put(s, b.x, b.y, b.z, b.yaw); const fx = Math.sin(b.yaw), fz = Math.cos(b.yaw);
+  put(g.hiders[1], b.x - fx * 0.3, b.y + 5, b.z); put(h, b.x + fx * 1.2, b.y, b.z + fz * 1.2); s.yaw = b.yaw + Math.PI; room.msg(s.id, { t: 'tag' }); assert.equal(h.role, 'hide'); g.run(1); s.yaw = b.yaw; room.msg(s.id, { t: 'tag' }); assert.equal(h.role, 'out'); assert.equal(s.score, 150); assert.equal(room.phase, PHASE.SEEK);
+});
+test('searching a hiding place finds whoever is inside, and an empty one is marked', () => {
+  const g = start({}, 3), { room, seeker: s, hider: h } = g; toSeek(g); const [a, c] = room.level.spots; put(h, a.ox, a.y, a.oz); room.msg(h.id, { t: 'enter', id: a.id });
+  put(s, c.ox, c.y, c.oz); room.msg(s.id, { t: 'search', id: a.id }); if (Math.hypot(a.x - c.ox, a.z - c.oz) > 3) assert.equal(s.search, null); s.search = null;
+  room.msg(s.id, { t: 'search', id: c.id }); g.run(SEARCH.time + 0.1); assert.ok(room.checked.has(c.id)); put(s, a.ox, a.y, a.oz); room.msg(s.id, { t: 'search', id: a.id }); assert.ok(g.got(h.id, (m) => m.k === 'rattle').length); g.run(SEARCH.time + 0.1); assert.equal(h.role, 'out'); assert.equal(h.foundBy, s.id);
+});
+test('two people cannot share a hiding place', () => {
+  const g = start({}, 3), [a, b] = g.hiders, s = g.room.level.spots[0]; for (const h of [a, b]) { put(h, s.ox, s.y, s.oz); g.room.msg(h.id, { t: 'enter', id: s.id }); } assert.equal(a.spot, s.id); assert.equal(b.spot, null);
+});
+test('holding your breath hides you from a listening seeker, until it runs out', () => {
+  const g = start({}, 3), { room, seeker: s } = g; toSeek(g); const b = openFloor(g); put(s, b.x, b.y, b.z); g.hiders.forEach((h) => put(h, b.x + 1.5, b.y + 0, b.z)); room.msg(g.hiders[0].id, { t: 'hold', on: true }); room.msg(s.id, { t: 'listen' }); g.run(LISTEN.wait + 0.2);
+  assert.equal(g.got(s.id, (m) => m.k === 'pings')[0].at.length, 1); assert.ok(g.got(g.hiders[0].id, (m) => m.k === 'hush').length);
+  g.run(BREATH.hold); assert.ok(g.got(g.hiders[0].id, (m) => m.k === 'gasp').length); assert.equal(g.hiders[0].holding, false);
+});
+test('home base only saves you once it opens', () => {
+  const g = start({}, 3), { room, hider: h, seeker: s } = g; toSeek(g); const b = openFloor(g), q = room.level.spots.find((v) => Math.hypot(v.ox - b.x, v.oz - b.z) > 7); s.x += 5; put(h, q.ox, q.y, q.oz); g.run(0.1); put(h, b.x, b.y, b.z); g.run(1); assert.equal(h.role, 'hide'); g.run(180 * TIME.baseOpens); assert.equal(h.role, 'safe'); assert.ok(h.score >= 200);
+});
+test('in Spreading, whoever is found comes back as a seeker', () => {
+  const g = start({ mode: 'infection' }, 3), { room, hider: h, seeker: s } = g; toSeek(g); room.found(s, h); assert.equal(h.role, 'out'); g.run(4); assert.equal(h.role, 'seek'); assert.equal(room.phase, PHASE.SEEK); room.found(h, g.hiders[1]); assert.equal(room.phase, PHASE.END);
+});
+test('leaving passes the host on; coming back with the same key keeps your score', () => {
+  const g = start({}, 3), [a, b] = g.ps; a.score = 70; g.room.drop(a.id); assert.equal(g.room.host, b.id); const c = g.room.join({ name: 'P0', key: 'k0' }); assert.equal(c.id, a.id); assert.equal(c.score, 70); g.room.drop(a.id); g.run(26); assert.ok(!g.room.players.has(a.id));
+});
+test('public rooms fill with bots, start by themselves and make room for people', () => {
+  const g = makeRoom({ open: true }), a = g.room.join({ name: 'A' }); assert.equal(g.room.players.size, 6); g.run(TIME.quick + 0.2); assert.equal(g.room.phase, PHASE.LOAD); g.room.msg(a.id, { t: 'ready' }); g.run(0.1); const b = g.room.join({ name: 'B' }); assert.equal(b.role, 'hide'); assert.ok(g.room.players.size <= 7);
+  for (let i = 0; i < 8; i++) g.room.join({ name: `C${i}` }); assert.equal(g.room.join({ name: 'Z' }), 'full'); assert.ok(g.room.players.size <= 12);
+});
+test('a full game of bots finishes on its own', () => {
+  const g = makeRoom({ cfg: { map: 'depot', fill: 8 } }, 9), a = g.room.join({ name: 'A' }); g.room.msg(a.id, { t: 'start' }); g.room.msg(a.id, { t: 'ready' }); g.run(240); assert.ok(g.got(a.id, (m) => m.t === 'result').length >= 1);
+});
+test('names are tidied and rude ones dropped', () => { assert.equal(cleanName('  Ann <b>  Lee '), 'Ann b Lee'); assert.equal(cleanName('f u c k'), ''); assert.equal(cleanName(null), ''); assert.equal(cleanName('x'.repeat(40)).length, 14); assert.match(makeCode(), /^[B-Z]{4}$/); });

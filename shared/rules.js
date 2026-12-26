@@ -1,0 +1,32 @@
+// Every number that shapes a round lives here; client, server and bots all read it.
+export const PROTOCOL = 1;
+export const MAX_PLAYERS = 10;
+export const PHASE = { LOBBY: 'lobby', LOAD: 'load', HIDE: 'hide', SEEK: 'seek', END: 'end' };
+export const TIME = { quick: 14, load: 30, hide: 28, seek: [120, 180, 240, 300], end: 16, baseOpens: 0.45, nervous: 40 };
+export const SPEED = { hide: { walk: 2.7, run: 5.0, crouch: 1.45 }, seek: { walk: 3.0, run: 5.35, crouch: 1.6 } };
+export const STAMINA = { hide: 4.5, seek: 6, back: 0.34, lock: 1.2 }; // seconds of running, share regained per second, pause after running dry
+export const BREATH = { hold: 7.5, back: 4.5, heard: 4.2, lock: 1.6 }; // seconds of holding, seconds to refill, metres a breath carries
+export const NOISE = { walk: 5, run: 13, seekwalk: 11, seekrun: 17, breath: 4.2, gasp: 11, whistle: 30, pebble: 16, door: 7, search: 14, swing: 8 };
+export const TAG = { range: 2.35, slack: 0.45, cone: 0.35, cool: 0.7 };
+export const SEARCH = { time: 0.95, range: 2.2, checked: 20 };
+export const LISTEN = { range: 17, wait: 1.7, cool: 18, jitter: 1.1 };
+export const PEBBLES = 3, WHISTLE_COOL = 7;
+export const SAFE_RANGE = 1.5;
+export const POINTS = { find: 100, first: 50, survive: 150, safe: 200, second: 1, whistle: 15, closecall: 25 };
+export const MODES = {
+  classic: { name: 'Classic', line: 'Found means out. Make it home and you are safe.' },
+  infection: { name: 'Spreading', line: 'Everyone found joins the seekers. Last one hidden wins.' },
+};
+export const SAY = ['Over here', 'They are close', 'Hold your breath', 'Run!', 'Good hiding', 'Nice find', 'One more round?', 'Ha!', 'Sorry!', 'Ready'];
+export const EMOTES = ['wave', 'clap', 'cheer', 'scratch', 'sad'];
+export const SPOT_NAME = { wardrobe: 'wardrobe', locker: 'locker', cupboard: 'cupboard', curtain: 'curtain', bed: 'bed', table: 'table', desk: 'desk', bush: 'bush', chest: 'chest', shower: 'shower', car: 'car cover', tube: 'tunnel', crate: 'crate', barrel: 'barrel', container: 'container' };
+export const CAST = ['otis', 'tracky', 'denim', 'argyle', 'blue', 'beanie', 'pinky', 'riot', 'ginger', 'rose', 'hivis', 'wellies'];
+export const F = { crouch: 1, run: 2, torch: 4, hold: 8, seek: 16, spot: 32, count: 64, air: 128 };
+export const autoSeekers = (n) => (n > 6 ? 2 : 1);
+
+const BAD = /f+u+c+k|sh[i1]t|n[i1]gg|f[a4]gg|c+u+n+t|b[i1]tch|r[a4]pe|h[i1]tler|p[o0]rn|wh[o0]re|sl[u]t|k[i1]ke|ch[o0]d/i;
+export function cleanName(s) {
+  s = String(s ?? '').normalize('NFKC').replace(/[\p{C}<>&"'`]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 14).trim();
+  return !s || BAD.test(s.replace(/[^a-z0-9]/gi, '')) ? '' : s;
+}
+export const makeCode = (r = Math.random) => Array.from({ length: 4 }, () => 'BCDFGHJKLMNPQRSTVWXZ'[(r() * 20) | 0]).join(''); // no vowels, so no words
