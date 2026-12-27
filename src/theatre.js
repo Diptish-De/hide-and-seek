@@ -80,7 +80,7 @@ export class Theatre {
   }
 
   /** Somebody shows off: a somersault, a spin or a wiggle. */
-  trick(id, k) { const f = this.folk.find((o) => o.r.id === id); if (!f || f.trick || this.t < f.at + 0.5) return; f.trick = { t: 0, k }; this.on?.('trick', f.i); }
+  trick(id, k) { const f = this.folk.find((o) => o.r.id === id); if (!f || f.trick) return; if (this.t < f.at + 0.5) { f.want = k; return; } f.want = null; f.trick = { t: 0, k }; this.on?.('trick', f.i); }
 
   update(dt) {
     this.t += dt; this.fit(); const s = this.t; if (s > 1.5 && this.u.uT.value < 0) { this.u.uT.value = 0; this.on?.('best'); } if (this.u.uT.value >= 0) this.u.uT.value += dt;
@@ -89,6 +89,7 @@ export class Theatre {
       const up = Math.min(1, q / 0.32), hop = f.i === 0 && q > 0.6 ? Math.abs(Math.sin((q - 0.6) * 5.2)) * 0.17 : f.i < 3 && q > 0.6 ? Math.abs(Math.sin((q + f.i) * 3.1)) ** 3 * 0.07 : 0, k = up < 1 ? 1 + Math.sin(up * Math.PI) * 0.25 : 1;
       o.scale.set(up / Math.sqrt(k), up * k, up / Math.sqrt(k)); o.position.y = f.y + Math.sin(up * Math.PI) * 0.45 + hop; 
       if (f.r.bot && q > 1.6 && (f.next ??= q + 0.5 + Math.random() * 5) < q) { f.next = q + 5 + Math.random() * 6; this.trick(f.r.id, ['cheer', 'wave', 'clap'][(Math.random() * 3) | 0]); }
+      if (f.want && this.t >= f.at + 0.5) this.trick(f.r.id, f.want); // asked for while still arriving
       let turn = 0, flip = 0, lean = 0; if (f.trick) { const T = f.trick, L = T.k === 'clap' ? 1.5 : 0.85, u = (T.t += dt) / L, e = u * u * (3 - 2 * u), j = Math.sin(Math.min(1, u) * Math.PI); if (u >= 1) f.trick = null; else if (T.k === 'clap') { lean = Math.sin(u * Math.PI * 6) * 0.24 * j; o.position.y += Math.abs(Math.sin(u * Math.PI * 6)) * 0.12; } else { o.position.y += j * (T.k === 'cheer' ? 1 : 0.6); if (T.k === 'cheer') flip = -e * Math.PI * 2; else turn = e * Math.PI * 4; } }
       o.rotation.set(flip, turn - f.x * 0.09, lean); if (flip) { o.position.y += (1 - Math.cos(flip)) * 0.62; o.position.z = f.z + Math.sin(flip) * 0.62; } else o.position.z = f.z; f.a.update(dt, { pose: f.pose }); f.blob.visible = true; f.blob.scale.setScalar(up / (1 + Math.max(0, o.position.y - f.y) * 0.5));
       if (f.tag) { f.tag.visible = up >= 1; f.tag.position.set(f.x, f.y + f.tall + (f.mine ? 0.06 + Math.abs(Math.sin(s * 3)) * 0.07 : 0), f.z); }
