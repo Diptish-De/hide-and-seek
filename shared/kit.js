@@ -4,7 +4,7 @@ import SIZES from './propsizes.js';
 export class Kit {
   constructor(id, meta) {
     this.id = id; this.meta = meta;
-    this.solids = []; this.boxes = []; this.props = []; this.spots = []; this.lamps = []; this.spawns = []; this.fx = [];
+    this.solids = []; this.boxes = []; this.props = []; this.spots = []; this.lamps = []; this.spawns = []; this.fx = []; this.windows = []; this.walls = [];
   }
 
   /** Box by corners. opts: solid, see (sight passes), draw, yaw, faces {px,nx,py,ny,pz,nz: material} */
@@ -24,7 +24,7 @@ export class Kit {
    * An opening with sill > 0 is a window (glazed); otherwise a doorway.
    */
   wall(x0, z0, x1, z1, { y = 0, h = 2.7, t = 0.16, a = 'plaster', b = a, open = [], trim = 'trim', skirt = true, cap = null } = {}) {
-    const alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0), L = alongX ? x1 - x0 : z1 - z0;
+    const alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0), L = alongX ? x1 - x0 : z1 - z0; if (h > 2) this.walls.push([alongX, alongX ? z0 : x0, alongX ? x0 : z0, alongX ? x1 : z1, y]);
     const seg = (s0, s1, y0, y1, mat, o = {}, th = t) => {
       if (s1 - s0 < 0.005 || y1 - y0 < 0.005) return;
       const faces = mat ? undefined : alongX ? { nz: a, pz: b } : { nx: a, px: b };
@@ -46,6 +46,7 @@ export class Kit {
         if (sill) seg(s0 - f - 0.03, s1 + f + 0.03, y + sill - 0.05, y + sill, fm, { solid: false }, t + 0.16);
       }
       if (sill) {
+        const mid = (s0 + s1) / 2; this.windows.push({ x: alongX ? x0 + mid : x0, z: alongX ? z0 : z0 + mid, alongX, w: p.w, y0: y + sill, y1: top, floor: y });
         seg(s0, s1, y + sill, top, 'glass', { see: true }, 0.02);
         if (p.bars !== false) {
           const n = Math.max(1, Math.round(p.w / 0.75));
@@ -127,8 +128,8 @@ export class Kit {
   setBase(x, z, yaw = 0, y = 0) { this.base = { x, y, z, yaw: (yaw * Math.PI) / 180 }; return this; }
 
   done() {
-    const { id, solids, boxes, props, spots, lamps, spawns, base, fx } = this;
-    return { id, ...this.meta, solids, boxes, props, spots, lamps, spawns, base, fx };
+    const { id, solids, boxes, props, spots, lamps, spawns, base, fx, windows, walls } = this;
+    return { id, ...this.meta, solids, boxes, props, spots, lamps, spawns, base, fx, windows, walls };
   }
 }
 

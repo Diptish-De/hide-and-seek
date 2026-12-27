@@ -52,7 +52,8 @@ Hiders get 28 seconds. Then the seeker opens their eyes.
 | Hide, search, get out | E | the big button |
 | Tag | click | the big button |
 | Disguise | X | the box button |
-| Hold breath | Space | Hold breath |
+| Jump | Space | Jump |
+| Hold breath | V, or Space inside a hiding place | Hold breath |
 | Crouch, pebble, torch | C, G, F | buttons |
 | Whistle (hider), Listen (seeker) | Q | button |
 | Peek (while counting), Boo (ghost) | click | the big button |

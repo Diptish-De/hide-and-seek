@@ -11,19 +11,22 @@ export function people(s) {
   #include <opaque_fragment>`);
 }
 people.key = 'people';
+/** Ears, tails, hats and hems trail behind the body and swing back. aFlop says how loose each point is. */
+const LOOSE = '#include <skinning_vertex>\n transformed += uFlop * aFlop; transformed.y -= dot(uFlop, uFlop) * aFlop * 0.6;';
+export function floppy(flop) { const f = (s) => { people(s); s.uniforms.uFlop = flop; s.vertexShader = 'attribute float aFlop; uniform vec3 uFlop;\n' + s.vertexShader.replace('#include <skinning_vertex>', LOOSE); }; f.key = 'floppy'; return f; }
 
 const ink = new THREE.ShaderMaterial({
-  side: THREE.BackSide, uniforms: { uW: { value: 0.0042 } }, fog: false,
+  side: THREE.BackSide, uniforms: { uW: { value: 0.0042 }, uFlop: { value: new THREE.Vector3() } }, fog: false,
   vertexShader: `#include <common>
 #include <skinning_pars_vertex>
-uniform float uW; void main() {
+uniform float uW; attribute float aFlop; uniform vec3 uFlop; void main() {
   #include <beginnormal_vertex>
   #include <skinbase_vertex>
   #include <skinnormal_vertex>
   #include <begin_vertex>
-  #include <skinning_vertex>
+  ${LOOSE}
   vec4 mv = modelViewMatrix * vec4(transformed, 1.0); vec3 n = normalize(normalMatrix * objectNormal); float d = clamp(-mv.z, 0.6, 14.0); mv.xyz += n * uW * (0.6 + d * 0.2); mv.z -= 0.03; gl_Position = projectionMatrix * mv; }`,
   fragmentShader: 'void main() { gl_FragColor = vec4(0.055, 0.032, 0.06, 1.0); }',
 });
 /** An ink line around a skinned character. */
-export function outline(mesh) { const o = new THREE.SkinnedMesh(mesh.geometry, ink); o.bind(mesh.skeleton, mesh.bindMatrix); o.frustumCulled = false; o.name = 'ink'; mesh.parent.add(o); o.position.copy(mesh.position); o.quaternion.copy(mesh.quaternion); o.scale.copy(mesh.scale); return o; }
+export function outline(mesh, flop) { const m = ink.clone(); m.uniforms.uFlop = flop; const o = new THREE.SkinnedMesh(mesh.geometry, m); o.bind(mesh.skeleton, mesh.bindMatrix); o.frustumCulled = false; o.name = 'ink'; mesh.parent.add(o); o.position.copy(mesh.position); o.quaternion.copy(mesh.quaternion); o.scale.copy(mesh.scale); return o; }

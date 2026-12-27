@@ -6,7 +6,8 @@ const blank = () => { const t = new THREE.Data3DTexture(new Uint16Array(4).fill(
 
 export const probe = {
   uPA: { value: blank() }, uPB: { value: blank() }, uPO: { value: new THREE.Vector3() }, uPS: { value: new THREE.Vector3(1, 1, 1) },
-  uPH: { value: new THREE.Vector2(0.4, 0.4) }, uPGain: { value: 1 }, uPOut: { value: new THREE.Vector3(1, 1, 1) }, uPEdge: { value: 1 }, uPSpec: { value: 1 },
+  uPH: { value: new THREE.Vector2(0.4, 0.4) }, uPGain: { value: 1 }, uPOut: { value: new THREE.Vector3(1, 1, 1) }, uPEdge: { value: 1 }, uPSpec: { value: 1 }, uPMood: { value: new THREE.Vector2(1.3, 0.55) },
+  uWN: { value: 0 }, uWA: { value: Array.from({ length: 10 }, () => new THREE.Vector4()) }, uWB: { value: Array.from({ length: 10 }, () => new THREE.Vector4()) }, uWE: { value: Array.from({ length: 10 }, () => new THREE.Vector2()) }, uWD: { value: new THREE.Vector3(0, -1, 0) }, uWC: { value: new THREE.Color() },
 };
 
 export async function loadVolume(id) {
@@ -34,7 +35,20 @@ const VERT = `
 `;
 const FRAG_HEAD = `
 varying vec3 vPP;
-uniform highp sampler3D uPA; uniform highp sampler3D uPB; uniform vec3 uPO; uniform vec3 uPS; uniform vec2 uPH; uniform float uPGain; uniform vec3 uPOut; uniform float uPEdge; uniform float uPSpec;
+uniform highp sampler3D uPA; uniform highp sampler3D uPB; uniform vec3 uPO; uniform vec3 uPS; uniform vec2 uPH; uniform float uPGain; uniform vec3 uPOut; uniform float uPEdge; uniform float uPSpec; uniform vec2 uPMood;
+uniform int uWN; uniform vec4 uWA[10]; uniform vec4 uWB[10]; uniform vec2 uWE[10]; uniform vec3 uWD; uniform vec3 uWC;
+// Sun or moon through the windows: follow the light back to the wall and see whether it came through a pane.
+float sunbeam(vec3 p) {
+  float s = 0.0;
+  for (int i = 0; i < 10; i++) {
+    if (i >= uWN) break; vec4 a = uWA[i], b = uWB[i]; vec3 r = p - a.xyz; if (p.y < b.z - 0.04 || r.y > b.y + 0.02 || (p.x - uWE[i].x) * uWD.x > 0.0 || (p.z - uWE[i].y) * uWD.z > 0.0) continue;
+    float t = a.w < 0.5 ? r.z / uWD.z : a.w < 1.5 ? r.x / uWD.x : r.y / uWD.y; if (t < 0.0) continue; r -= uWD * t;
+    vec2 q = a.w < 0.5 ? r.xy : a.w < 1.5 ? r.zy : r.xz, h = b.xy, e = h - abs(q); if (min(e.x, e.y) < 0.0) continue;
+    float f = 0.015 + t * 0.012; vec2 n = max(vec2(1.0), a.w > 1.5 ? floor(h * 1.1 + 0.5) : vec2(floor(h.x * 2.6 + 0.5), 2.0)), c = (q / h * 0.5 + 0.5) * n, g = min(fract(c), 1.0 - fract(c)) * 2.0 * h / n;
+    s = max(s, smoothstep(0.0, f * 2.0, min(e.x, e.y)) * smoothstep(0.025 - f * 0.5, 0.025 + f, min(g.x, g.y)));
+  }
+  return s;
+}
 `;
 const FRAG = `
 {
@@ -47,10 +61,11 @@ const FRAG = `
   vec3 pA = texture(uPA, pc).rgb * uPGain; vec3 pD = texture(uPB, pc).rgb * uPGain;
   { vec3 q = max(-pc, pc - 1.0) / uPS; float o = smoothstep(uPEdge * 0.6, uPEdge, max(q.x, max(q.y, q.z))); pA = mix(pA, uPOut, o); pD = mix(pD, vec3(0.0, 0.35, 0.0) * dot(uPOut, vec3(0.333)), o); }
   float pL = max(1e-4, dot(pA, vec3(0.2126, 0.7152, 0.0722)));
-  { float k = 1.3 * pow(pL, 0.55); pA = mix(vec3(1.0), pA / pL, 0.4) * k; pD *= k / pL; pL = k; } // picture-book light: gentler shadows, less coloured lamps
+  { float k = uPMood.x * pow(pL, uPMood.y); pA = mix(vec3(1.0), pA / pL, 0.4) * k; pD *= k / pL; pL = k; } // picture-book light: gentler shadows, less coloured lamps
   vec3 pd = pD / pL;
   float wrap = dot(pd, wN);
-  irradiance = pA * max(0.06, 1.0 + wrap) ;
+  irradiance = pA * max(0.06, 1.0 + wrap);
+  if (uWN > 0) { float f = smoothstep(0.03, 0.3, -dot(wN, uWD)); if (f > 0.0) irradiance += uWC * f * sunbeam(vPP); }
   #if defined(USE_ENVMAP) && defined(STANDARD)
     iblIrradiance = vec3(0.0);
     radiance *= clamp(pL * 1.6, 0.0, 1.5) * (pA / pL);

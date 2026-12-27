@@ -1,5 +1,6 @@
 // The silly things: disguises with feet, "!" over heads, puffs of dust, stars and confetti.
 import * as THREE from 'three';
+import { probeLit } from './light.js';
 
 const INK = '#231a26', made = new Map();
 /** A small drawing used as a sprite: white where it takes the sprite's colour, with an ink line. */
@@ -34,6 +35,30 @@ export class Disguise {
   }
   remove() { this.root.removeFromParent(); }
 }
+
+/** Something round to kick. Drawn here, moved by shared/balls.js. */
+const skins = {};
+function skin(kind) {
+  return (skins[kind] ??= (() => {
+    const c = document.createElement('canvas'), W = (c.width = 512), H = (c.height = 256), x = c.getContext('2d'), fill = (f) => { x.fillStyle = f; x.fillRect(0, 0, W, H); };
+    if (kind === 'beach') { const C = ['#ff4b4b', '#fffaf0', '#ffc928', '#fffaf0', '#2fb4f5', '#fffaf0']; C.forEach((f, i) => { x.fillStyle = f; x.fillRect((i * W) / 6, 0, W / 6 + 1, H); }); x.fillStyle = '#fffaf0'; x.fillRect(0, 0, W, 16); x.fillRect(0, H - 16, W, 16); x.strokeStyle = INK; x.lineWidth = 4; for (let i = 0; i < 6; i++) { x.beginPath(); x.moveTo((i * W) / 6, 14); x.lineTo((i * W) / 6, H - 14); x.stroke(); } }
+    if (kind === 'kick') { fill('#f0433a'); x.fillStyle = '#fff3df'; x.fillRect(0, H * 0.41, W, H * 0.18); x.strokeStyle = INK; x.lineWidth = 5; for (const y of [0.41, 0.59]) { x.beginPath(); x.moveTo(0, H * y); x.lineTo(W, H * y); x.stroke(); } x.fillStyle = '#f0433a'; for (let i = 0; i < 4; i++) { const cx = ((i + 0.5) * W) / 4; x.beginPath(); for (let k = 0; k < 10; k++) { const a = (k * Math.PI) / 5 - Math.PI / 2, r = k % 2 ? 7 : 17; x.lineTo(cx + Math.cos(a) * r * 1.15, H / 2 + Math.sin(a) * r); } x.fill(); } }
+    if (kind === 'foot') { fill('#fdfaf2'); const g = (1 + Math.sqrt(5)) / 2, P = []; for (const a of [-1, 1]) for (const b of [-g, g]) P.push([0, a, b], [a, b, 0], [b, 0, a]); const im = x.getImageData(0, 0, W, H), n = Math.hypot(1, g); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const u = (i / W) * Math.PI * 2, v = (j / H) * Math.PI, q = [-Math.cos(u) * Math.sin(v), Math.cos(v), Math.sin(u) * Math.sin(v)]; let a = -1, b = -1; for (const p of P) { const d = (p[0] * q[0] + p[1] * q[1] + p[2] * q[2]) / n; if (d > a) { b = a; a = d; } else if (d > b) b = d; } const dark = a > 0.925 || (a - b < 0.012 && a < 0.925); if (dark) { const k = (j * W + i) * 4; im.data[k] = 43; im.data[k + 1] = 39; im.data[k + 2] = 48; } } x.putImageData(im, 0, 0); }
+    if (kind === 'bowl') { fill('#5a3fc0'); for (let i = 0; i < 90; i++) { x.strokeStyle = i % 2 ? 'rgba(255,255,255,.16)' : 'rgba(20,10,60,.25)'; x.lineWidth = 3 + (i % 5) * 2; x.beginPath(); const a = (i * 137) % W, b = (i * 71) % H; x.moveTo(a, b); x.bezierCurveTo(a + 60, b - 40, a + 90, b + 60, a + 160, b); x.stroke(); } x.fillStyle = INK; for (const [a, b] of [[250, 100], [274, 100], [262, 126]]) { x.beginPath(); x.ellipse(a, b, 8, 7, 0, 0, 7); x.fill(); } }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return probeLit(new THREE.MeshStandardMaterial({ map: t, roughness: kind === 'bowl' ? 0.2 : 0.55 }));
+  })());
+}
+let round = null;
+export class Ball {
+  constructor(kind, r) { round ??= new THREE.SphereGeometry(1, 32, 22); this.root = new THREE.Group(); this.body = new THREE.Group(); this.mesh = new THREE.Mesh(round, skin(kind)); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.scale.setScalar(r); this.mesh.quaternion.random(); this.body.add(this.mesh); this.root.add(this.body); this.squash = 0; this.r = r; this.last = null; }
+  /** Put it somewhere: it turns by as much as it has rolled. */
+  place(x, y, z, dt) {
+    const l = this.last; if (l) { const dx = x - l.x, dz = z - l.z, d = Math.hypot(dx, dz); if (d > 1e-5 && d < 2) this.mesh.quaternion.premultiply(_bq.setFromAxisAngle(_bv.set(dz / d, 0, -dx / d), d / this.r)); l.set(x, y, z); } else this.last = new THREE.Vector3(x, y, z);
+    this.squash = Math.max(0, this.squash - dt * 5); const k = 1 - Math.sin(this.squash * Math.PI) * this.squash * 0.34; this.root.position.set(x, y - this.r * (1 - k), z); this.body.scale.set(1 / Math.sqrt(k), k, 1 / Math.sqrt(k));
+  }
+  remove() { this.root.removeFromParent(); }
+}
+const _bq = new THREE.Quaternion(), _bv = new THREE.Vector3();
 
 /** A rubber duck: 30 cm of trouble. */
 let kit = null;

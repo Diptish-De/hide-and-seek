@@ -1,14 +1,14 @@
 // Keyboard + mouse, or thumbs. Produces a movement vector, look deltas and named actions.
 export const isTouch = () => matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('touch');
 
-const KEYS = { KeyE: 'use', Space: 'breath', KeyQ: 'signal', KeyG: 'throw', KeyF: 'torch', KeyC: 'crouch', KeyX: 'box', ControlLeft: 'crouch', KeyT: 'say', KeyR: 'emote', Tab: 'board', Escape: 'menu' };
+const KEYS = { KeyE: 'use', Space: 'jump', KeyV: 'breath', KeyQ: 'signal', KeyG: 'throw', KeyF: 'torch', KeyC: 'crouch', KeyX: 'box', ControlLeft: 'crouch', KeyT: 'say', KeyR: 'emote', Tab: 'board', Escape: 'menu' };
 
 export class Input {
   constructor(canvas, pad) {
     this.canvas = canvas; this.pad = pad; this.keys = new Set(); this.dx = 0; this.dy = 0; this.sens = Number(localStorage.getItem('hush.sens') ?? 1); this.on = () => {}; this.off = () => {}; this.active = false; this.touch = isTouch(); this.stick = { x: 0, y: 0, id: null };
     addEventListener('keydown', (e) => { if (!this.active || e.target.matches?.('input')) return; const a = KEYS[e.code]; if (a || /^(Key[WASD]|Arrow|Shift|Digit)/.test(e.code)) e.preventDefault(); if (e.repeat) return; this.keys.add(e.code); if (a) this.on(a); else if (/^Digit\d/.test(e.code)) this.on('digit', Number(e.code.slice(5))); });
     addEventListener('keyup', (e) => { this.keys.delete(e.code); const a = KEYS[e.code]; if (a) this.off(a); });
-    addEventListener('blur', () => { this.keys.clear(); this.off('breath'); this.off('board'); });
+    addEventListener('blur', () => { this.keys.clear(); this.off('breath'); this.off('jump'); this.off('board'); });
     canvas.addEventListener('mousedown', (e) => { if (!this.active || this.touch) return; if (!this.locked) return this.lock(); if (e.button === 0) this.on('primary'); if (e.button === 2) this.on('throw'); });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('mousemove', (e) => { if (!this.locked || !this.active) return; if (Math.abs(e.movementX) > 400 || Math.abs(e.movementY) > 400) return; this.dx += e.movementX * 0.0022 * this.sens; this.dy += e.movementY * 0.0022 * this.sens; });

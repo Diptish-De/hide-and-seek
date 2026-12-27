@@ -3,7 +3,8 @@ import { Kit, rng } from '../kit.js';
 export function museum() {
   const k = new Kit('museum', {
     name: 'Closed Mondays', place: 'A museum, after the guards go home', blurb: 'Marble floors carry every footstep. Stand very still and you could be a priceless vase.',
-    sky: 'qwantani_night_puresky', skyPower: 0.14, sun: null, ambience: 'museum', flashlight: true, exposure: 1.05, gain: 1.8, dust: true,
+    sky: 'qwantani_night_puresky', skyPower: 0.14, sun: null, ambience: 'museum', flashlight: true, exposure: 1.05, gain: 1.8, dust: true, halo: 0.7, mood: [0.88, 0.84],
+    beam: { dir: [0.34, -0.82, 0.3], color: '#86a4ff', floor: 2.6, air: 0.07 }, skylights: [[11.2, 9.2, 22.8, 16.8, 5.35]], key: { dir: [0.26, 1, 0.18], color: '#dfe6ff', power: 1.25, storeys: [[0, 5.2]] },
     bounds: [0, 0, 34, 26], vol: [0.3, 0.3, 33.7, 25.7], top: 5.1, step: 'marble', skyLight: [0.12, 0.17, 0.32], groundLight: [0.03, 0.04, 0.06], probe: [0.55, 0.55], outside: 2,
   });
   const H = 4.2, R = rng(8), D = (at, w = 1.8) => ({ at, w, h: 2.7, frame: 0.14, mat: 'trimdark' }), W = (at, w = 1.6) => ({ at, w, sill: 1.5, h: 3.4 });

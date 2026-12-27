@@ -1,5 +1,6 @@
 // Geometry of a map: solid boxes, collision, line of sight. Runs on server, browser host and light baker alike.
 export const RADIUS = 0.27, STEP = 0.4, STAND = 1.72, CROUCH = 1.08, EYE = 1.58, EYE_CROUCH = 0.92;
+export const PULL = 16, JUMP = 4.7, HOP = 3.3, LEDGE = 0.24; // gravity, take-off speeds standing and under a box, how high a lip your toes catch in mid-air
 const CELL = 2;
 
 export class Level {
@@ -55,19 +56,21 @@ export class Level {
 
   /** Slide a body {x,y,z,vy} by (dx,dz), handling walls, stairs and falling. */
   move(p, dx, dz, dt, h = STAND) {
+    const up = p.air ? LEDGE : STEP;
     const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.12));
     for (let k = 0; k < n; k++) {
       let x = p.x + dx / n, z = p.z + dz / n;
       const list = this.near(x, z, RADIUS + 0.05, this._m ??= []);
-      for (let it = 0; it < 3; it++) {
+      let shut = false; // no headroom that way
+      for (let it = 0; it < 3 && !shut; it++) {
         let hit = false;
         for (const b of list) {
-          if (b.y1 <= p.y + STEP || b.y0 >= p.y + h) continue;
+          if (b.y1 <= p.y + up || b.y0 >= p.y + h) continue;
           const ox = x - b.x, oz = z - b.z, lx = ox * b.c - oz * b.s, lz = ox * b.s + oz * b.c;
           const cx = Math.max(-b.hx, Math.min(b.hx, lx)), cz = Math.max(-b.hz, Math.min(b.hz, lz));
           let nx = lx - cx, nz = lz - cz, d = Math.hypot(nx, nz), push;
           if (d >= RADIUS) continue;
-          if (d > 1e-5) { nx /= d; nz /= d; push = RADIUS - d; } else { // centre is inside: leave by the nearest side
+          if (d > 1e-5) { nx /= d; nz /= d; push = RADIUS - d; } else if (b.y0 > p.y + 0.9) { shut = true; break; } else { // centre is inside: leave by the nearest side
             const sx = b.hx - Math.abs(lx), sz = b.hz - Math.abs(lz);
             if (sx < sz) { nx = Math.sign(lx) || 1; nz = 0; push = sx + RADIUS; } else { nx = 0; nz = Math.sign(lz) || 1; push = sz + RADIUS; }
           }
@@ -75,15 +78,22 @@ export class Level {
         }
         if (!hit) break;
       }
+      const g = this.ground(x, z, p.y + up + 0.01);
+      if (shut || (g > p.y + 0.02 && !this.free(x, g, z, h, RADIUS - 0.05))) break;
       p.x = x; p.z = z;
-      const g = this.ground(x, z, p.y + STEP + 0.01);
-      if (g > p.y) { p.y = g; p.vy = 0; } else if (p.y - g < 0.3 && !(p.vy < 0)) p.y = g; // glue to stairs going down
+      if (g > p.y && !(p.vy > 0)) { p.fell = Math.max(0, -(p.vy || 0)); p.y = g; p.vy = 0; p.air = false; } else if (p.y - g < 0.3 && !p.vy && !p.air) p.y = g; // glue to stairs going down
     }
     const g = this.ground(p.x, p.z, p.y + 0.05);
-    if (p.y > g + 0.001) { p.vy = (p.vy || 0) - 16 * dt; p.y = Math.max(g, p.y + p.vy * dt); if (p.y === g) p.vy = 0; } else p.vy = 0;
+    if (p.y > g + 0.001 || p.vy > 0) {
+      p.vy = (p.vy || 0) - PULL * dt; let y = p.y + p.vy * dt; if (p.vy > 0 && !this.free(p.x, y, p.z, h, RADIUS - 0.03)) { y = p.y; p.vy = 0; } // bumped a ceiling
+      p.y = Math.max(g, y); if (p.y === g && p.vy <= 0) { if (p.air || p.vy < -2) p.fell = -p.vy; p.vy = 0; p.air = false; }
+    } else { p.vy = 0; p.air = false; }
     if (p.y < -20) { const s = this.spawns[0]; p.x = s.x; p.y = s.y || 0; p.z = s.z; p.vy = 0; }
     return p;
   }
+
+  /** Leave the ground. */
+  jump(p, v = JUMP) { if (p.air || p.vy) return false; p.vy = v; p.air = true; return true; }
 
   /** Distance along a ray to the first solid, or `max`. `sight` skips things you can see through. */
   ray(ox, oy, oz, dx, dy, dz, max, sight = false, hit = null) {
@@ -183,7 +193,7 @@ class Nav {
     for (let r = 0; r < 8 && best < 0; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) {
       if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
       const l = this.at.get((ci + i) * 65536 + cj + j); if (!l) continue;
-      for (const n of l) { if (Math.abs(this.y[n] - y) > 1.2) continue; const d = (this.x[n] - x) ** 2 + (this.z[n] - z) ** 2 + 6 * (this.y[n] - y) ** 2; if (d < bd) { bd = d; best = n; } }
+      for (const n of l) { if (Math.abs(this.y[n] - y) > 1.85) continue; const d = (this.x[n] - x) ** 2 + (this.z[n] - z) ** 2 + 6 * (this.y[n] - y) ** 2; if (d < bd) { bd = d; best = n; } }
     }
     return best;
   }

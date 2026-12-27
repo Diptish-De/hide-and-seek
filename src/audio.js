@@ -60,12 +60,21 @@ class Sound {
       case 'gasp': this.hiss({ from: 900, to: 2300, dur: 0.38, gain: 0.7, attack: 0.75, q: 1.6, ...w }); return this.hiss({ from: 1500, to: 500, dur: 0.7, gain: 0.4, attack: 0.15, delay: 0.42, ...w });
       case 'whistle': { const f = rnd(1250, 1500); this.tone({ f, to: f * 1.45, dur: 0.34, gain: 0.3, attack: 0.06, vib: 14, ...w }); this.tone({ f: f * 1.5, to: f * 0.9, dur: 0.6, gain: 0.3, attack: 0.05, delay: 0.36, vib: 18, ...w }); return this.hiss({ from: 2600, to: 3200, dur: 0.8, gain: 0.03, ...w }); }
       case 'quack': return this.quack(at, 1, muffle);
+      case 'land': return this.land(v, at, muffle);
+      case 'ball': return;
       case 'boo': return this.boo(at, 0.6, muffle);
       case 'pebble': this.play('stone', { gain: 0.8, rate: 1.5, ...w }); return this.play('click', { gain: 0.5, ...w });
       case 'swing': return this.hiss({ from: 500, to: 1800, dur: 0.22, gain: 0.3, attack: 0.4, ...w });
     }
   }
   found(me) { this.boing(); this.play('punch', { gain: 0.6 }); this.play('thud', { gain: 0.8, rate: 0.7 }); this.tone({ f: me ? 330 : 520, to: me ? 110 : 780, dur: me ? 0.9 : 0.4, gain: 0.16, type: 'triangle' }); }
+  hop(at = null, box) { this.tone({ f: box ? 190 : 260, to: box ? 330 : 520, dur: 0.13, gain: 0.1, type: 'triangle', at }); this.hiss({ from: 700, to: 1500, dur: 0.12, gain: 0.07, at }); }
+  land(v = 0.6, at = null, muffle = 0) { this.play('thud', { gain: 0.35 + 0.4 * v, rate: 1.15, at, muffle }); this.tone({ f: 190, to: 90, dur: 0.12, gain: 0.12, type: 'triangle', at, muffle }); }
+  /** A ball hitting something, 0..1 hard. */
+  bounce(kind, v, at = null) {
+    const g = 0.12 + 0.5 * v; if (kind === 'bowl') { this.play('woodhit', { gain: g, rate: 0.55, at }); return this.hiss({ from: 160, to: 90, dur: 0.5, gain: g * 0.4, q: 2, at }); }
+    const f = { beach: 170, kick: 250, foot: 130 }[kind] * (0.92 + Math.random() * 0.16); this.tone({ f: f * 1.5, to: f * 0.8, dur: kind === 'beach' ? 0.2 : 0.14, gain: g * 0.5, type: 'triangle', at, vib: kind === 'kick' ? 26 : 0 }); this.hiss({ from: kind === 'beach' ? 900 : 500, to: 220, dur: 0.07, gain: g * 0.6, at });
+  }
   chalk(gain = 0.14) { this.hiss({ from: 3800, to: 2600, q: 0.8, dur: 0.16, gain, attack: 0.15 }); this.play('click', { gain: gain * 0.6, rate: 1.4 }); }
   pop(at = null) { this.tone({ f: 240, to: 720, dur: 0.12, gain: 0.22, type: 'triangle', at }); this.hiss({ from: 900, to: 300, dur: 0.12, gain: 0.12, at }); }
   boing(at = null) { this.tone({ f: 150, to: 420, dur: 0.16, gain: 0.25, type: 'triangle', at }); this.tone({ f: 420, to: 170, dur: 0.45, gain: 0.2, type: 'triangle', at, delay: 0.14, vib: 40 }); }

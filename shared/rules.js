@@ -1,5 +1,5 @@
 // Every number that shapes a round lives here; client, server and bots all read it.
-export const PROTOCOL = 5;
+export const PROTOCOL = 6;
 export const MAX_PLAYERS = 10;
 export const PHASE = { LOBBY: 'lobby', LOAD: 'load', HIDE: 'hide', SEEK: 'seek', END: 'end' };
 /** A short public mark for a player's private key, so a room can recognise someone who comes back without telling others the key. */
@@ -9,7 +9,7 @@ export const TIME = { quick: 14, load: 30, hide: 28, seek: [120, 180, 240, 300],
 export const SPEED = { hide: { walk: 2.7, run: 5.0, crouch: 1.45 }, seek: { walk: 3.0, run: 5.35, crouch: 1.6 } };
 export const STAMINA = { hide: 4.5, seek: 6, back: 0.34, lock: 1.2 }; // seconds of running, share regained per second, pause after running dry
 export const BREATH = { hold: 7.5, back: 4.5, heard: 4.2, lock: 1.6 }; // seconds of holding, seconds to refill, metres a breath carries
-export const NOISE = { walk: 5, run: 13, seekwalk: 11, seekrun: 17, breath: 4.2, gasp: 11, whistle: 30, pebble: 16, door: 7, search: 14, swing: 8, quack: 14 };
+export const NOISE = { walk: 5, run: 13, seekwalk: 11, seekrun: 17, breath: 4.2, gasp: 11, whistle: 30, pebble: 16, door: 7, search: 14, swing: 8, quack: 14, land: 9 };
 export const TAG = { range: 2.35, slack: 0.45, cone: 0.35, cool: 0.7 };
 export const SEARCH = { time: 0.95, range: 2.2, checked: 20 };
 export const LISTEN = { range: 17, wait: 1.7, cool: 18, jitter: 1.1 };

@@ -1,14 +1,16 @@
 // One game room. Knows nothing about sockets: whoever hosts it (Node server or a player's browser) feeds it messages
 // and time, and gives it a send(id, message) function.
 import { getMap, MAP_IDS } from './maps/index.js';
-import { Level, RADIUS, STEP, STAND, CROUCH, EYE, EYE_CROUCH } from './level.js';
+import { Level, RADIUS, STEP, STAND, CROUCH, EYE, EYE_CROUCH, JUMP, PULL } from './level.js';
+import { BALL, PILE, ball, clack, kick, roll } from './balls.js';
 import { MAX_PLAYERS, PHASE, TIME, SPEED, BREATH, NOISE, TAG, SEARCH, LISTEN, PEBBLES, WHISTLE_COOL, SAFE_RANGE, POINTS, MODES, SAY, EMOTES, CAST, F, REVEAL, DECOYS, FOOLED, GHOST, PEEK, DUCKS, autoSeekers, cleanName, tagOf } from './rules.js';
 import { Bot, BOT_NAMES } from './bots.js';
 
 const levels = new Map();
+const RISE = (JUMP * JUMP) / (2 * PULL) + 0.12; // the highest a jump can lift you
 export const levelOf = (id) => { if (!levels.has(id)) levels.set(id, new Level(getMap(id))); return levels.get(id); };
 const num = (v, lo, hi) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : lo);
-const r2 = (v) => Math.round(v * 100) / 100;
+const r2 = (v) => Math.round(v * 100) / 100, r3 = (v) => Math.round(v * 1000) / 1000;
 const NICK = ['Quiet', 'Sneaky', 'Tiptoe', 'Lucky', 'Sleepy', 'Nosy', 'Shifty', 'Dusty'], NOUN = ['Otter', 'Heron', 'Magpie', 'Badger', 'Lodger', 'Moth', 'Teapot', 'Fox'];
 
 export class Room {
@@ -27,7 +29,7 @@ export class Room {
     const p = { id: this.nextId++, name: 'Player', av: CAST[0], bot: null, role: 'wait', x: 0, y: 0, z: 0, yaw: 0, pitch: 0, flags: 0, spot: null, breath: 1, holding: false, score: 0, seeks: 0, last: 0, gone: 0, ready: false, ...o };
     this.players.set(p.id, p); this.fresh(p); return p;
   }
-  fresh(p) { Object.assign(p, { spot: null, breath: 1, holding: false, gaspLock: 0, pebbles: PEBBLES, whistleAt: -99, listenAt: -99, swingAt: -99, search: null, stepAt: 0, breathAt: 0, budget: 1, finds: 0, whistles: 0, round: 0, foundAt: null, foundBy: null, safeAt: null, hidIn: null, near: 0, seenBy: new Map(), survived: false, close: null, away: false, passed: false, haunt: null, hauntAt: 0, booAt: -99, nextBoo: 0, boos: 0, scaredAt: -99, stunned: 0, peeks: 0, peekUntil: -99, ducks: 0, carry: 0, alarms: new Map(), turnAt: 0, listenDue: 0 }); }
+  fresh(p) { Object.assign(p, { spot: null, breath: 1, holding: false, gaspLock: 0, pebbles: PEBBLES, whistleAt: -99, listenAt: -99, swingAt: -99, search: null, stepAt: 0, breathAt: 0, budget: 1, finds: 0, whistles: 0, round: 0, foundAt: null, foundBy: null, safeAt: null, hidIn: null, near: 0, seenBy: new Map(), survived: false, close: null, away: false, passed: false, haunt: null, hauntAt: 0, booAt: -99, nextBoo: 0, boos: 0, scaredAt: -99, stunned: 0, peeks: 0, peekUntil: -99, ducks: 0, carry: 0, vx: 0, vz: 0, movedAt: 0, foot: null, top: 0, alarms: new Map(), turnAt: 0, listenDue: 0 }); }
 
   /** Returns the player, or a string saying why not. */
   join({ name, av, key }) {
@@ -73,7 +75,7 @@ export class Room {
       players: this.list.map((p) => ({ id: p.id, name: p.name, av: p.av, bot: !!p.bot, role: p.role, score: p.score, tag: p.tag, gone: !!p.gone, ready: p.ready })) };
   }
   announce() { this.all(this.state()); }
-  sync(p) { this.tell(p.id, { t: 'you', id: p.id, ...this.pose(p), pebbles: p.pebbles, spot: p.spot }); for (const [id, until] of this.checked) this.tell(p.id, { t: 'ev', k: 'checked', spot: id, for: until - this.t }); if (this.level && this.phase !== PHASE.LOBBY) this.tell(p.id, { t: 'ev', k: 'decoys', at: this.decoys }); if (this.phase === PHASE.SEEK) this.tell(p.id, this.pond(p)); }
+  sync(p) { this.tell(p.id, { t: 'you', id: p.id, ...this.pose(p), pebbles: p.pebbles, spot: p.spot }); for (const [id, until] of this.checked) this.tell(p.id, { t: 'ev', k: 'checked', spot: id, for: until - this.t }); if (this.level && this.phase !== PHASE.LOBBY) this.tell(p.id, { t: 'ev', k: 'decoys', at: this.decoys }); if (this.level && this.phase !== PHASE.LOBBY) this.tell(p.id, { t: 'ev', k: 'balls', of: this.balls.map((b) => b.kind), at: this.ballRows(true) }); if (this.phase === PHASE.SEEK) this.tell(p.id, this.pond(p)); }
   pose(p) { return { x: r2(p.x), y: r2(p.y), z: r2(p.z), yaw: r2(p.yaw) }; }
 
   msg(id, m) {
@@ -122,7 +124,7 @@ export class Room {
     this.passHost(); this.fillBots();
     if (this.players.size < 2) { this.cfg.fill = Math.max(this.cfg.fill, 4); this.fillBots(); }
     const changed = this.level?.id !== this.cfg.map; this.level = levelOf(this.cfg.map); this.level.nav; this.round++;
-    this.checked.clear(); this.throws.length = 0; this.missing.length = 0; this.ducks = []; this.flock = 0; this.scatter();
+    this.checked.clear(); this.throws.length = 0; this.missing.length = 0; this.ducks = []; this.flock = 0; this.scatter(); this.spill();
     const n = this.players.size, k = Math.min(n - 1, this.cfg.seekers || autoSeekers(n));
     const order = this.list.map((p) => ({ p, w: p.seeks + this.rand() * 0.9 })).sort((a, b) => a.w - b.w).map((o) => o.p);
     order.forEach((p, i) => { this.fresh(p); p.role = i < k ? 'seek' : 'hide'; if (i < k) p.seeks++; p.wasSeek = i < k; p.ready = !!p.bot; });
@@ -141,6 +143,27 @@ export class Room {
       out.push([out.length + 1, r2(x), r2(y), r2(z), r2(this.rand() * 6.28)]);
     }
   }
+  /** Balls to kick about, on open floor. */
+  spill() {
+    const { level: L } = this, n = L.nav, out = (this.balls = []), pile = PILE[L.id] ?? [];
+    for (let i = 0; i < 1500 && out.length < pile.length; i++) {
+      const k = (this.rand() * n.n) | 0, x = n.x[k], y = n.y[k], z = n.z[k], ease = 1 - i / 1800; if (n.links[k].length < 8 || Math.hypot(x - L.base.x, z - L.base.z) < 2.5 || out.some((b) => Math.hypot(b.x - x, b.z - z) + Math.abs(b.y - y) * 2 < 6 * ease)) continue;
+      out.push(ball(out.length, pile[out.length], r2(x), r2(y), r2(z)));
+    }
+  }
+  ballRows(all) { return this.balls.filter((b) => all || b.awake || b.tail > 0).map((b) => [b.id, r3(b.x), r3(b.y), r3(b.z), r2(b.vx), r2(b.vy), r2(b.vz), b.awake ? 1 : 0]); }
+  /** Who is running into what. A ball somebody has knocked is a sound like any other, and it gives away where they were. */
+  bounce(dt) {
+    const { level: L, balls: B } = this; if (!B?.length) return;
+    for (const p of this.players.values()) {
+      if (p.spot != null || (p.role !== 'hide' && !(p.role === 'seek' && this.phase === PHASE.SEEK))) continue;
+      if (p.bot) { const lx = p.lx ?? p.x, lz = p.lz ?? p.z; p.vx = num((p.x - lx) / dt, -6, 6); p.vz = num((p.z - lz) / dt, -6, 6); p.lx = p.x; p.lz = p.z; } else if (this.t - p.movedAt > 0.15) p.vx = p.vz = 0;
+      for (const b of B) { const s = kick(b, p, p.vx, p.vz, p.flags & F.crouch ? CROUCH : 1.6); if (s > 1.8 && this.t - (b.saidAt ?? -9) > 0.5) { b.saidAt = this.t; b.by = p.role; this.thud(b, s / 5); } }
+    }
+    for (let i = 0; i < B.length; i++) if (B[i].awake) for (let j = 0; j < B.length; j++) if (j !== i && (j > i || !B[j].awake)) clack(B[i], B[j]);
+    for (const b of B) { if (b.awake) { b.tail = 4; roll(L, b, dt); if (b.hit > 3.2 && this.t - (b.saidAt ?? -9) > 0.6) { b.saidAt = this.t; this.thud(b, b.hit / 9); } } }
+  }
+  thud(b, v) { this.noise({ x: b.x, y: b.y - 0.6, z: b.z, role: b.by }, 'ball', BALL[b.kind].loud * num(v, 0.35, 1), { b: b.id, s: b.by === 'seek' ? 1 : 0 }); }
   /** Rubber ducks on open floor, well apart, and not where the seeker is standing. */
   hatch() {
     const { level: L } = this, n = L.nav, out = (this.ducks = []), want = this.players.size > 6 ? DUCKS.many : DUCKS.few; this.missing.length = 0;
@@ -194,14 +217,16 @@ export class Room {
     if (![x, y, z].every(Number.isFinite)) return;
     p.yaw = num(m.yaw, -99, 99); p.pitch = num(m.pitch, -1.5, 1.5);
     const box = p.role === 'hide' && !!(m.f & F.box), crouch = box || !!(m.f & F.crouch), run = !!(m.f & F.run) && !crouch;
-    p.flags = (crouch ? F.crouch : 0) | (run ? F.run : 0) | (box ? F.box : m.f & F.torch);
+    p.flags = (crouch ? F.crouch : 0) | (run ? F.run : 0) | (box ? F.box : m.f & F.torch) | (m.f & F.air);
     const d = Math.hypot(x - p.x, z - p.z);
-    if (d < 0.002 && Math.abs(y - p.y) < 0.01) { p.moving = 0; return; }
+    if (d < 0.002 && Math.abs(y - p.y) < 0.01) { p.moving = p.vx = p.vz = 0; p.movedAt = this.t; return; }
     const g = L.ground(x, z, Math.max(y, p.y) + STEP + 0.05);
     const h = crouch ? CROUCH : STAND, my = Math.max(p.y, y) + 0.7;
-    const ok = d <= p.budget + 0.06 && y >= g - 0.12 && y <= p.y + Math.max(STEP * 2, d * 1.4) + 0.1 && L.free(x, y, z, Math.min(h, 1), RADIUS - 0.07) && (d < 0.05 || L.sees(p.x, my, p.z, x, my, z) || d < 0.6);
+    const ok = d <= p.budget + 0.06 && y >= g - 0.12 && y <= p.y + Math.max(STEP * 2, d * 1.4) + 0.1 && (y <= p.y + 0.01 || y <= Math.max(g, p.foot ?? p.y) + RISE) && L.free(x, y, z, Math.min(h, 1), RADIUS - 0.07) && (d < 0.05 || L.sees(p.x, my, p.z, x, my, z) || d < 0.6);
     if (!ok) { p.bad = (p.bad || 0) + 1; this.tell(p.id, { t: 'fix', ...this.pose(p) }); return; }
-    p.budget -= d; p.moving = d; this.travel(p, d); p.x = x; p.y = y; p.z = z;
+    const el = num(this.t - p.movedAt, 0.03, 0.2); p.vx = num((x - p.x) / el, -6, 6); p.vz = num((z - p.z) / el, -6, 6); p.movedAt = this.t;
+    p.budget -= d; p.moving = Math.max(d, y > g + 0.05 ? 0.02 : 0); if (!(p.flags & F.air)) this.travel(p, d); p.x = x; p.y = y; p.z = z; p.top = Math.max(p.top, y);
+    if (y - g < 0.12) { if (p.top - y > 0.35) this.noise(p, 'land', NOISE.land * num((p.top - y) * 1.1, 0.6, 1.5) * (p.flags & F.crouch ? 0.7 : 1)); p.foot = p.top = y; } // feet back on something
   }
   travel(p, d) { // footsteps come from distance actually covered
     if (p.flags & F.crouch) return;
@@ -400,20 +425,20 @@ export class Room {
       this.checkEnd();
     } else this.baseSaid = 0;
     if (this.phase === phase && t > this.ends) { if (phase === PHASE.HIDE) this.go(PHASE.SEEK, this.cfg.time); else this.finish('time'); }
-    this.snap();
+    this.bounce(dt); this.snap();
   }
   home(p) { p.safeAt = this.t; p.role = 'safe'; p.holding = false; this.give(p, POINTS.safe, 'Home safe'); this.all({ t: 'ev', k: 'safe', id: p.id }); this.announce(); this.rise(p, p); this.checkEnd(); }
 
   snap() {
     if (this.t < this.snapAt) return; this.snapAt = this.t + 1 / 15 - 0.004;
-    const rows = new Map();
+    const rows = new Map(), balls = this.balls?.length ? this.ballRows(false) : []; for (const b of this.balls ?? []) if (!b.awake && b.tail > 0) b.tail--;
     const count = this.phase === PHASE.HIDE || this.phase === PHASE.LOAD;
-    for (const p of this.players.values()) { if (p.role === 'wait') continue; const a = p.spot != null ? this.at(p) : p; rows.set(p.id, [p.id, r2(a.x), r2(a.y), r2(a.z), r2(p.yaw), r2(p.pitch), (p.flags & (7 | F.box)) | (p.role === 'seek' ? F.seek : 0) | (p.spot != null ? F.spot : 0) | (p.holding ? F.hold : 0) | (count && p.role === 'seek' && this.t > p.peekUntil ? F.count : 0), p.spot ?? -1, p.flags & F.box ? 0 : p.carry]); }
+    for (const p of this.players.values()) { if (p.role === 'wait') continue; const a = p.spot != null ? this.at(p) : p; rows.set(p.id, [p.id, r2(a.x), r2(a.y), r2(a.z), r2(p.yaw), r2(p.pitch), (p.flags & (7 | F.box | F.air)) | (p.role === 'seek' ? F.seek : 0) | (p.spot != null ? F.spot : 0) | (p.holding ? F.hold : 0) | (count && p.role === 'seek' && this.t > p.peekUntil ? F.count : 0), p.spot ?? -1, p.flags & F.box ? 0 : p.carry]); }
     const ghosts = this.phase === PHASE.SEEK ? this.list.filter((p) => this.haunts(p) && (!p.bot || this.t - p.booAt < 1.6)).map((p) => [p.id, r2(p.haunt.x), r2(p.haunt.y), r2(p.haunt.z), r2(p.haunt.yaw), 0, F.ghost, -1]) : [];
     for (const q of this.players.values()) {
       if (q.bot || q.gone) continue; const out = q.role === 'seek' ? [] : ghosts.filter((g) => g[0] !== q.id);
       for (const p of this.players.values()) if (p !== q && rows.has(p.id) && !((p.role === 'out' || p.role === 'safe') && this.phase !== PHASE.END) && this.canSee(q, p)) { out.push(rows.get(p.id)); if (q.role === 'seek' && p.role === 'hide') { const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz); if (d < 14 && (dx * Math.sin(q.yaw) + dz * Math.cos(q.yaw)) / (d || 1) > 0.7) this.alarm(q, p); } }
-      this.send(q.id, { t: 's', T: r2(this.t), l: r2(this.ends - this.t), p: out, m: [r2(q.breath), q.holding ? 1 : 0, r2(Math.min(99, q.near || 99)), r2(Math.max(0, LISTEN.cool - (this.t - q.listenAt)))], n: this.list.filter((p) => p.role === 'hide').length });
+      this.send(q.id, { t: 's', T: r2(this.t), l: r2(this.ends - this.t), p: out, m: [r2(q.breath), q.holding ? 1 : 0, r2(Math.min(99, q.near || 99)), r2(Math.max(0, LISTEN.cool - (this.t - q.listenAt)))], n: this.list.filter((p) => p.role === 'hide').length, ...(balls.length ? { b: balls } : {}) });
     }
   }
 }

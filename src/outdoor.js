@@ -73,13 +73,14 @@ export function grass(world) {
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
   const off = new Float32Array(count * 4); for (let i = 0; i < count; i++) { off[i * 4] = R() * RAD * 2; off[i * 4 + 1] = R() * RAD * 2; off[i * 4 + 2] = R(); off[i * 4 + 3] = R(); } g.setAttribute('aOff', new THREE.InstancedBufferAttribute(off, 4)); g.instanceCount = count;
   const mat = new THREE.MeshStandardMaterial({ color: '#7cc248', roughness: 0.9, side: THREE.DoubleSide, vertexColors: true });
-  const uC = { value: new THREE.Vector3() }, extra = (s) => {
-    Object.assign(s.uniforms, { uC, uMask: { value: tex }, uB: { value: new THREE.Vector4(x0, z0, 1 / (x1 - x0), 1 / (z1 - z0)) }, uT: world.uTime ??= { value: 0 } });
-    s.vertexShader = 'attribute vec4 aOff; uniform vec3 uC; uniform sampler2D uMask; uniform vec4 uB; uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', `
+  world.feet = Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 1, 0)); const uC = { value: new THREE.Vector3() }, extra = (s) => {
+    Object.assign(s.uniforms, { uC, uMask: { value: tex }, uB: { value: new THREE.Vector4(x0, z0, 1 / (x1 - x0), 1 / (z1 - z0)) }, uT: world.uTime ??= { value: 0 }, uFeet: { value: world.feet } });
+    s.vertexShader = 'uniform vec4 uFeet[8]; attribute vec4 aOff; uniform vec3 uC; uniform sampler2D uMask; uniform vec4 uB; uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', `
       float RR = ${RAD.toFixed(1)}; vec2 gp = uC.xz + mod(aOff.xy - uC.xz, 2.0 * RR) - RR; float gd = distance(gp, uC.xz);
       float gs = texture2D(uMask, (gp - uB.xy) * uB.zw).r * step(uB.x, gp.x) * step(uB.y, gp.y) * step(gp.x, uB.x + 1.0 / uB.z) * step(gp.y, uB.y + 1.0 / uB.w); gs = step(0.6, gs) * (1.0 - smoothstep(RR * 0.6, RR, gd)) * (0.09 + 0.13 * aOff.z);
       float ga = aOff.w * 6.283; vec3 q = vec3(position.x * cos(ga) - position.z * sin(ga), position.y * gs, position.x * sin(ga) + position.z * cos(ga)); q.xz *= step(0.001, gs);
       float wv = sin(uT * 1.7 + gp.x * 0.6 + gp.y * 0.4) * 0.05 + sin(uT * 4.1 + gp.x * 2.0) * 0.015; q.xz += wv * position.y * position.y * vec2(1.0, 0.5) * step(0.001, gs);
+      for (int i = 0; i < 8; i++) { vec2 fd = gp - uFeet[i].xy; float fl = length(fd); float fk = uFeet[i].w * (1.0 - smoothstep(uFeet[i].z * 0.35, uFeet[i].z, fl)); q.xz += normalize(fd + 0.001) * fk * position.y * gs * 1.1; q.y *= 1.0 - 0.72 * fk; }
       vec3 transformed = vec3(gp.x, 0.0, gp.y) + q;`); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);').replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a = 0.0;');
   }; extra.key = 'grass' + RAD; probeLit(mat, extra);
   const o = new THREE.Mesh(g, mat); o.frustumCulled = false; o.receiveShadow = true; world.scene.add(o); world.anim.push(() => world.focus && uC.value.copy(world.focus)); void probe;

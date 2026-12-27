@@ -112,7 +112,7 @@ test('ghosts cannot jump across the map or leave it, and living players cannot h
 });
 test('a boo stops a seeker for a moment, once in a while', () => {
   const g = start({}, 4), { room, seeker: s, hider: h, hiders } = g; toSeek(g); catchOne(g); Object.assign(h.haunt, { x: s.x + 0.6, y: s.y, z: s.z }); const before = h.score; room.msg(h.id, { t: 'boo' }); assert.equal(h.score - before, POINTS.boo); assert.equal(g.got(s.id, (m) => m.k === 'boo' && m.you).length, 1);
-  put(hiders[1], s.x + Math.sin(s.yaw), s.y, s.z + Math.cos(s.yaw)); room.msg(s.id, { t: 'tag' }); assert.equal(hiders[1].role, 'hide'); room.msg(h.id, { t: 'boo' }); assert.equal(h.boos, 1);
+  put(hiders[2], 1, 0, 1); put(hiders[1], s.x + Math.sin(s.yaw), s.y, s.z + Math.cos(s.yaw)); room.msg(s.id, { t: 'tag' }); assert.equal(hiders[1].role, 'hide'); room.msg(h.id, { t: 'boo' }); assert.equal(h.boos, 1);
   g.run(GHOST.stun + 0.1); room.msg(s.id, { t: 'tag' }); assert.equal(hiders[1].role, 'out'); Object.assign(hiders[1].haunt, { x: s.x + 0.6, y: s.y, z: s.z }); room.msg(hiders[1].id, { t: 'boo' }); assert.equal(hiders[1].boos, 0, 'not again so soon');
 });
 test('rattling furniture misleads seekers but never picks a place with somebody in it', () => {

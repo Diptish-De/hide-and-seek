@@ -4,6 +4,7 @@ export function school() {
   const k = new Kit('school', {
     name: 'After the Bell', place: 'An empty school, 3.40 pm', blurb: 'Lockers you can squeeze into, a gym that echoes, and bins that are not all bins.',
     sky: 'kloofendal_48d_partly_cloudy_puresky', skyPower: 1, sun: { dir: [0.42, 0.62, 0.72], color: '#fff0d8', power: 5.2 }, indoor: true, ambience: 'school', exposure: 1.0, gain: 1.9, dust: true,
+    beam: { dir: [-0.42, -0.62, -0.72], color: '#fff0c8', floor: 4, air: 0.11 }, clouds: true,
     bounds: [0, -3, 30, 19.5], vol: [0.25, -2.75, 29.75, 19.25], top: 4.9, step: 'hard', skyLight: [1.5, 1.8, 2.3], groundLight: [0.5, 0.5, 0.42], outside: 1.6, probe: [0.5, 0.5],
   });
   const H = 3.1, GH = 5, R = rng(12);
@@ -63,7 +64,7 @@ export function school() {
   k.box(9.4, 0, 3.4, 11, 1.12, 4.2, 'oak'); k.box(9.34, 1.12, 3.34, 11.06, 1.3, 4.26, 'curtain', {}); k.spot('crate', 10.2, 3.8, 0, { out: 0.95, eye: 0.7, peek: 0.36 });
   for (let i = 0; i < 3; i++) k.box(10.1 + i * 0.75, 0, -2.9, 10.1 + (i + 1) * 0.75, 0.42 * (3 - i) , -0.2, 'oak'); // bleachers against the north wall
   k.box(5.6, 0, -2.95, 9.6, 2.6, -2.85, 'curtainblue', { solid: false }); k.fx.push({ type: 'curtain', x: 7.4, y: 0, z: -2.7, yaw: 0, w: 4.6, h: 2.7, mat: 'curtainblue', spot: k.spots.length }); k.spot('curtain', 6.0, -2.7, 0, { out: 0.75, eye: 1.5, peek: 0.12 });
-  for (const [x, z] of [[4, 1.2], [5.1, 3.3], [8.2, 0.8], [3.2, 5.8]]) k.prop('football', x, z, { solid: false }); k.prop('painted_wooden_bench', 12.9, 5.2, { yaw: 270, s: 1.1 }); k.prop('industrial_storage_cart', 1.3, 6.6, { yaw: 90, s: 0.8 });
+  k.prop('painted_wooden_bench', 12.9, 5.2, { yaw: 270, s: 1.1 }); k.prop('industrial_storage_cart', 1.3, 6.6, { yaw: 90, s: 0.8 });
   k.wardrobe(5.8, 8.05, 180, { w: 1.4, mat: 'locker', d: 0.6 });
   // ---- toilets ----
   for (let i = 0; i < 3; i++) { const z = -2.2 + i * 1.35; k.box(16.7, 0.12, z + 0.66, 18.42, 2.05, z + 0.7, 'schoolgreen'); k.fx.push({ type: 'toilet', x: 18.05, y: 0, z, yaw: -Math.PI / 2 }); k.block(18.05, z, 0.7, 0.42, 0.45, 'ceramic', { draw: false });

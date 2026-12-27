@@ -7,6 +7,7 @@ import { loadProp, loadSky, loadTex } from './assets.js';
 import { loadVolume, probe, probeLit } from './light.js';
 import { BUILD } from './fx.js';
 import { dust, grass, hedges } from './outdoor.js';
+import { beams, breeze, clouds, cutaway, halos, roofCut } from './glow.js';
 
 const FACES = [ // name, normal, corner order (counter-clockwise from outside)
   ['px', [1, 0, 0], [[1, 0, 1], [1, 0, -1], [1, 1, -1], [1, 1, 1]]], ['nx', [-1, 0, 0], [[-1, 0, -1], [-1, 0, 1], [-1, 1, 1], [-1, 1, -1]]],
@@ -33,8 +34,9 @@ export class World {
     ]);
     this.setSky(sky); this.architecture(); ids.forEach((id, i) => this.instances(id, props[i].scene)); this.furniture(); this.lights();
     if (this.map.grass) { grass(this); (this.pending ??= []).push(hedges(this)); }
+    beams(this); halos(this); if (this.map.clouds) clouds(this); if (this.map.outdoor) breeze(this);
     if (this.map.dust && this.q.name !== 'low') dust(this);
-    await Promise.all(this.pending ?? []); tick();
+    await Promise.all(this.pending ?? []); this.settle(); tick();
     return this;
   }
 
@@ -43,7 +45,7 @@ export class World {
     this.env = pm.fromEquirectangular(sky); pm.dispose();
     s.background = sky; s.backgroundIntensity = m.skyPower ?? 1; s.environment = this.env.texture; s.environmentIntensity = 0.55;
     if (m.skyYaw) { s.backgroundRotation.y = m.skyYaw; s.environmentRotation.y = m.skyYaw; }
-    probe.uPGain.value = m.gain ?? 1; probe.uPOut.value.set(...m.skyLight).multiplyScalar((m.outside ?? 2) * (m.gain ?? 1)); probe.uPEdge.value = m.edge ?? 0.9;
+    probe.uPGain.value = m.gain ?? 1; probe.uPOut.value.set(...m.skyLight).multiplyScalar((m.outside ?? 2) * (m.gain ?? 1)); probe.uPEdge.value = m.edge ?? 0.9; probe.uPMood.value.set(...(m.mood ?? [1.3, 0.55]));
     if (m.fog) s.fog = new THREE.FogExp2(m.fog.color, m.fog.density);
   }
 
@@ -113,7 +115,7 @@ export class World {
   /** A copy of what hiders on this map can hide under. */
   disguise() {
     const g = new THREE.Group(), o = this.dressing.clone(); o.scale.setScalar(DISGUISE[this.map.id][1]); g.add(o);
-    o.traverse((m) => { if (m.isMesh) { m.userData = { shared: true }; m.castShadow = m.receiveShadow = true; probeLit(m.material, m.material.userData.sway); } }); return g;
+    o.traverse((m) => { if (m.isMesh) { m.userData = { shared: true }; m.castShadow = m.receiveShadow = true; if (this.storeys) m.customDepthMaterial = cutaway; probeLit(m.material, m.material.userData.sway); } }); return g;
   }
   sway(mat, id) {
     const t = (this.uTime = uTime), k = /^(oak|ash|pine|aspen)/.test(id) ? 0.05 : 0.02;
@@ -145,14 +147,26 @@ export class World {
       const c = new THREE.Color(l.color), b = new THREE.Mesh(new THREE.SphereGeometry(l.glow, 20, 14), new THREE.MeshBasicMaterial({ color: c.clone().multiplyScalar(2.6) })); b.position.set(l.x, l.y, l.z); b.material.toneMapped = true; this.scene.add(b);
       this.glows.push({ b, l, c });
     }
-    if (m.sun && (this.q.shadows || !m.indoor)) {
-      const s = (this.sun = new THREE.DirectionalLight(m.sun.color, m.sun.power)); this.sunDir = new THREE.Vector3(...m.sun.dir).normalize();
-      s.castShadow = this.q.shadows > 0; const r = (this.shadowR = this.q.shadows > 2000 ? 26 : 20);
-      s.shadow.mapSize.setScalar(this.q.shadows || 512); Object.assign(s.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 90 }); s.shadow.bias = -0.0004; s.shadow.normalBias = 0.05; s.shadow.radius = 3;
+    roofCut.value = 99; const key = !m.sun && m.key && this.q.shadows ? m.key : null; if (key) this.scene.traverse((o) => { if (o.isMesh && o.castShadow) o.customDepthMaterial = cutaway; }); this.storeys = key?.storeys; if (key) probe.uPMood.value.x *= 0.84; // the overhead light makes up the rest
+    if (key || (m.sun && (this.q.shadows || !m.indoor))) {
+      const sun = key ?? m.sun, s = (this.sun = new THREE.DirectionalLight(sun.color, sun.power * (key ? 1.25 : 1))); this.sunDir = new THREE.Vector3(...sun.dir).normalize();
+      s.castShadow = this.q.shadows > 0; const r = (this.shadowR = key ? 13 : this.q.shadows > 2000 ? 26 : 20);
+      s.shadow.mapSize.setScalar(key ? 1024 : this.q.shadows || 512); Object.assign(s.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 90 }); s.shadow.bias = -0.0004; s.shadow.normalBias = 0.05; s.shadow.radius = 3;
       this.scene.add(s, s.target);
     }
   }
 
+  /** Furniture does not move, so its shadows are drawn once for each storey and kept. After that only what moves is drawn again. */
+  settle() {
+    if (!this.storeys) return; const m = this.map, [x0, z0, x1, z1] = m.bounds, r = Math.hypot(x1 - x0, z1 - z0) / 2 + 1, cam = new THREE.PerspectiveCamera(1, 1, 0.01, 0.02), to = new THREE.WebGLRenderTarget(1, 1), R = this.renderer, was = R.getRenderTarget();
+    const l = (this.still = new THREE.DirectionalLight(m.key.color, m.key.power * 0.6)), s = l.shadow; l.castShadow = true; l.target.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2); l.position.copy(l.target.position).addScaledVector(this.sunDir, 45); s.mapSize.setScalar(this.q.shadows); Object.assign(s.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 90 }); s.bias = -0.0004; s.normalBias = 0.05; s.radius = 3; s.autoUpdate = false; this.scene.add(l, l.target);
+    cam.position.y = 500; cam.lookAt(0, 900, 0); cam.updateMatrixWorld(); this.sun.castShadow = false; R.setRenderTarget(to);
+    this.maps = this.storeys.map(([, top]) => { roofCut.value = top; s.map = null; s.needsUpdate = true; R.render(this.scene, cam); return s.map; }); s.map = this.maps[0];
+    R.setRenderTarget(was); to.dispose(); this.sun.castShadow = true; this.scene.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+  }
+
+  /** Who is standing in the grass: [x, z, radius]. */
+  trodden(list) { const F = this.feet; if (!F) return; for (let i = 0; i < F.length; i++) { const f = list[i]; f ? F[i].set(f[0], f[1], f[2], 1) : F[i].set(0, 0, 1, 0); } }
   /** Swing a hiding place open for a moment. */
   openSpot(id) { const g = this.spotFx.get(id); if (g) { g.userData.target = 1; g.userData.close = this.time + 0.55; } }
 
@@ -163,6 +177,7 @@ export class World {
       if (Math.abs(u.open - u.target) > 0.001) { u.open += (u.target - u.open) * Math.min(1, dt * 11); u.set?.(u.open); }
     }
     for (const { b, l, c } of this.glows) if (l.flicker) b.material.color.copy(c).multiplyScalar(2.6 * (1 - l.flicker * (Math.sin(this.time * 31) * Math.sin(this.time * 7.3) > 0.55 ? 1 : 0)));
+    if (this.maps && focus) { const i = Math.max(0, this.storeys.findLastIndex(([y]) => focus.y > y)); roofCut.value = this.storeys[i][1]; this.still.shadow.map = this.maps[i]; }
     if (this.sun && focus) { // keep the shadow map over the camera, snapped so edges do not crawl
       const g = (2 * this.shadowR) / this.sun.shadow.mapSize.x * 8, t = this.sun.target.position; t.set(Math.round(focus.x / g) * g, 0, Math.round(focus.z / g) * g); this.sun.position.copy(t).addScaledVector(this.sunDir, 45); t.y = 0; this.sun.target.updateMatrixWorld();
     }
@@ -170,7 +185,7 @@ export class World {
   }
 
   dispose() {
-    this.env?.dispose();
+    this.env?.dispose(); if (this.still) { this.still.shadow.map = null; this.maps.forEach((m) => m.dispose()); }
     this.scene.traverse((o) => { if (o.isInstancedMesh) o.dispose(); else if (o.isMesh && !o.userData.shared) o.geometry.dispose(); });
     Object.values(this.mats).forEach((m) => m.dispose()); this.scene.clear();
   }

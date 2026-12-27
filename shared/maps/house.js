@@ -3,7 +3,8 @@ import { Kit, rng } from '../kit.js';
 export function house() {
   const k = new Kit('house', {
     name: 'Number Nine', place: 'A family house at dusk', blurb: 'Two floors, a wardrobe in every wrong place, and boxes nobody remembers buying.',
-    sky: 'qwantani_dusk_2_puresky', skyPower: 0.5, sun: null, ambience: 'house', flashlight: false, exposure: 1.0, gain: 1.75, dust: true, fog: null,
+    sky: 'qwantani_dusk_2_puresky', skyPower: 0.5, sun: null, ambience: 'house', flashlight: false, exposure: 1.0, gain: 1.75, dust: true, fog: null, halo: 0.5, mood: [0.76, 0.75],
+    beam: { dir: [0.74, -0.4, 0.54], color: '#ffb24a', floor: 7, air: 0.17 }, key: { dir: [0.3, 1, 0.2], color: '#ffe2c4', power: 1.5, storeys: [[0, 2.66], [2.95, 5.66]] },
     bounds: [0, 0, 15, 11], vol: [0.25, 0.25, 14.75, 10.75], top: 5.55, step: 'wood', skyLight: [0.30, 0.40, 0.62],
   });
   const F = 3, H = 2.7; // upper floor level, ceiling height
@@ -115,7 +116,7 @@ export function house() {
   // ---- second bedroom ----
   k.prop('vintage_day_bed', 10.1, 6.6, { y: F, yaw: 90, h: 0.55 }); k.spot('bed', 10.1, 6.6, 90, { y: F, out: 1.0, eye: 0.25, peek: 0.45 });
   k.wardrobe(14.6, 6.2, 270, { y: F, w: 1.3, mat: 'bluewood' }); k.prop('treasure_chest', 11.2, 10.5, { y: F, yaw: 180, s: 1.35 }); k.spot('chest', 11.2, 10.5, 180, { y: F, out: 0.8, eye: 0.7, peek: 0.3 });
-  k.prop('WoodenTable_01', 14.55, 8.9, { y: F, yaw: 90, s: 0.9, see: true }); k.prop('painted_wooden_cabinet', 12.6, 5.42, { y: F }); k.prop('football', 12.4, 8.4, { y: F, solid: false });
+  k.prop('WoodenTable_01', 14.55, 8.9, { y: F, yaw: 90, s: 0.9, see: true }); k.prop('painted_wooden_cabinet', 12.6, 5.42, { y: F });
   k.block(12.2, 8, 2.8, 2.2, 0.012, 'rugblue', { y: F, solid: false }); k.prop('carved_wooden_elephant', 14.5, 8.7, { y: F + 0.5, s: 2.4, yaw: 250, solid: false }); k.prop('dutch_ship_medium', 12.6, 5.42, { y: F + 1.18, s: 0.035, solid: false });
 
   // ---- box room: the messy one ----

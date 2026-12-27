@@ -78,3 +78,4 @@ body:not(.touch) #hud:not([hidden]) ~ #toast { top: auto; bottom: 72px; max-widt
 @media (orientation: portrait) { .touch #hud:has(#call.on) #prompt { visibility: hidden; } }
 @media (orientation: portrait) and (max-width: 600px) { #menu .tag { max-width: 50vw; font-size: clamp(15px, 4.6vw, 20px); } #menu .mark { font-size: 24vw; } }
 @media (orientation: portrait) and (max-height: 600px) { #menu .mark { font-size: 20vw; } }
+.acts [data-act=jump] { right: calc(var(--r) + 108px); bottom: calc(var(--b) + 22px); } @media (orientation: portrait) { .acts [data-act=jump] { right: calc(var(--r) + 112px); } }
