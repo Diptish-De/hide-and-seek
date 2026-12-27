@@ -4,6 +4,7 @@ import { getMap, MAP_IDS } from './maps/index.js';
 import { Level, RADIUS, STEP, STAND, CROUCH, EYE, EYE_CROUCH, JUMP, PULL } from './level.js';
 import { BALL, PILE, ball, clack, kick, roll } from './balls.js';
 import { MAX_PLAYERS, PHASE, TIME, SPEED, BREATH, NOISE, TAG, SEARCH, LISTEN, PEBBLES, WHISTLE_COOL, SAFE_RANGE, POINTS, MODES, SAY, EMOTES, CAST, F, REVEAL, DECOYS, FOOLED, GHOST, PEEK, DUCKS, autoSeekers, cleanName, tagOf } from './rules.js';
+import { awards, tally, watch } from './awards.js';
 import { Bot, BOT_NAMES } from './bots.js';
 
 const levels = new Map();
@@ -127,7 +128,7 @@ export class Room {
     this.checked.clear(); this.throws.length = 0; this.missing.length = 0; this.ducks = []; this.flock = 0; this.scatter(); this.spill();
     const n = this.players.size, k = Math.min(n - 1, this.cfg.seekers || autoSeekers(n));
     const order = this.list.map((p) => ({ p, w: p.seeks + this.rand() * 0.9 })).sort((a, b) => a.w - b.w).map((o) => o.p);
-    order.forEach((p, i) => { this.fresh(p); p.role = i < k ? 'seek' : 'hide'; if (i < k) p.seeks++; p.wasSeek = i < k; p.ready = !!p.bot; });
+    order.forEach((p, i) => { this.fresh(p); p.did = tally(); p.lasted = null; p.role = i < k ? 'seek' : 'hide'; if (i < k) p.seeks++; p.wasSeek = i < k; p.ready = !!p.bot; });
     const base = this.level.base;
     order.filter((p) => p.role === 'seek').forEach((p, i) => Object.assign(p, this.beside(base, i), { yaw: base.yaw, pitch: 0 }));
     order.filter((p) => p.role === 'hide').forEach((p, i) => this.place(p, i));
@@ -158,7 +159,7 @@ export class Room {
     for (const p of this.players.values()) {
       if (p.spot != null || (p.role !== 'hide' && !(p.role === 'seek' && this.phase === PHASE.SEEK))) continue;
       if (p.bot) { const lx = p.lx ?? p.x, lz = p.lz ?? p.z; p.vx = num((p.x - lx) / dt, -6, 6); p.vz = num((p.z - lz) / dt, -6, 6); p.lx = p.x; p.lz = p.z; } else if (this.t - p.movedAt > 0.15) p.vx = p.vz = 0;
-      for (const b of B) { const s = kick(b, p, p.vx, p.vz, p.flags & F.crouch ? CROUCH : 1.6); if (s > 1.8 && this.t - (b.saidAt ?? -9) > 0.5) { b.saidAt = this.t; b.by = p.role; this.thud(b, s / 5); } }
+      for (const b of B) { const s = kick(b, p, p.vx, p.vz, p.flags & F.crouch ? CROUCH : 1.6); if (s > 1.8 && this.t - (b.saidAt ?? -9) > 0.5) { b.saidAt = this.t; b.by = p.role; if (p.did) p.did.kicks++; this.thud(b, s / 5); } }
     }
     for (let i = 0; i < B.length; i++) if (B[i].awake) for (let j = 0; j < B.length; j++) if (j !== i && (j > i || !B[j].awake)) clack(B[i], B[j]);
     for (const b of B) { if (b.awake) { b.tail = 4; roll(L, b, dt); if (b.hit > 3.2 && this.t - (b.saidAt ?? -9) > 0.6) { b.saidAt = this.t; this.thud(b, b.hit / 9); } } }
@@ -205,7 +206,7 @@ export class Room {
     const rows = this.list.filter((p) => p.role !== 'wait').map(row).sort((a, b) => b.round - a.round);
     const show = this.list.filter((p) => p.survived && !p.safeAt && p.role === 'hide').sort((a, b) => (b.spot != null) - (a.spot != null) || !!a.bot - !!b.bot || b.round - a.round).slice(0, REVEAL.most).map((p) => ({ id: p.id, spot: p.spot, x: r2(p.x), y: r2(p.y), z: r2(p.z), yaw: r2(p.yaw) }));
     if (this.open) { const o = MAP_IDS.filter((m) => m !== this.cfg.map); if (this.round % 2 === 0) this.cfg.map = this.pick(o); }
-    this.go(PHASE.END, TIME.end + show.length * REVEAL.each); this.all({ t: 'result', show, why, won: away ? 'hide' : 'seek', len: r2(len), away, hiders: hid.length, rows, next: this.cfg.map });
+    this.go(PHASE.END, TIME.end + show.length * REVEAL.each); this.all({ t: 'result', show, why, won: away ? 'hide' : 'seek', len: r2(len), away, hiders: hid.length, rows, awards: awards(this.list.filter((p) => p.role !== 'wait')), next: this.cfg.map });
   }
 
   // ---- movement ----
@@ -236,6 +237,7 @@ export class Room {
 
   /** A sound at a place. Everyone within range hears it; walls take some of it away. */
   noise(src, kind, range, extra) {
+    if (src.did && this.phase === PHASE.SEEK && kind !== 'breath' && kind !== 'whistle') src.did.noise++;
     const a = src.id ? this.at(src) : src, L = this.level, y = a.y + 1;
     for (const q of this.players.values()) {
       if (q === src || q.role === 'wait') continue;
@@ -327,7 +329,7 @@ export class Room {
   }
   found(p, q) {
     if (q.role !== 'hide') return; const first = !this.list.some((h) => h.foundAt != null);
-    q.foundAt = this.t; q.foundBy = p.id; const boxed = !!(q.flags & F.box); q.flags &= ~F.box; if (boxed) q.hidIn = 'disguise'; const spot = q.spot, a = this.at(q);
+    q.foundAt = this.t; q.foundBy = p.id; q.lasted = this.t - this.seekStart; if (p.did) p.did.first ??= q.lasted; const boxed = !!(q.flags & F.box); q.flags &= ~F.box; if (boxed) q.hidIn = 'disguise'; const spot = q.spot, a = this.at(q);
     p.finds++; this.give(p, POINTS.find + (first ? POINTS.first : 0), first ? 'First find' : 'Found');
     if (spot != null) this.exit(q, true); q.role = 'out'; q.holding = false; const lost = q.carry; q.carry = 0;
     this.all({ t: 'ev', k: 'found', id: q.id, by: p.id, box: boxed ? 1 : 0, ducks: lost, spot, x: r2(a.x), y: r2(a.y), z: r2(a.z) });
@@ -425,6 +427,7 @@ export class Room {
       this.checkEnd();
     } else this.baseSaid = 0;
     if (this.phase === phase && t > this.ends) { if (phase === PHASE.HIDE) this.go(PHASE.SEEK, this.cfg.time); else this.finish('time'); }
+    if (this.phase === phase) for (const p of this.players.values()) watch(p, dt, seek);
     this.bounce(dt); this.snap();
   }
   home(p) { p.safeAt = this.t; p.role = 'safe'; p.holding = false; this.give(p, POINTS.safe, 'Home safe'); this.all({ t: 'ev', k: 'safe', id: p.id }); this.announce(); this.rise(p, p); this.checkEnd(); }

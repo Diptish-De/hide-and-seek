@@ -90,10 +90,11 @@ function hear(m) {
 /** The bell, then a visit to each survivor's hiding place, then the scores. */
 function finale(m) {
   ui.untoast(); ui.closeAll(); input.active = false; input.release(); ui.peek(null); ui.dread(0); ui.call(m.away ? 'Time!' : 'All found', '', '', 1500);
-  const show = m.show ?? [], r = room.round, still = () => room?.phase === PHASE.END && room.round === r, at = (s, f) => setTimeout(() => still() && f(), s * 1000);
+  game.rehearse(m.rows, id); const show = m.show ?? [], r = room.round, still = () => room?.phase === PHASE.END && room.round === r, at = (s, f) => setTimeout(() => still() && f(), s * 1000);
   show.forEach((s, i) => at(REVEAL.after + i * REVEAL.each, () => { const w = m.rows.find((p) => p.id === s.id); if (!w || !game.reveal(s)) return; const k = s.spot == null ? null : game.level.spots[s.spot].kind, where = k ? inSpot(k) : 'out in the open'; sound.noise('whistle', 0.5, null, 0, game.map); ui.call(w.id === id ? 'You' : w.name, k ? `${where[0].toUpperCase()}${where.slice(1)} all along` : 'Hiding in plain sight', 'gold', REVEAL.each * 1000 - 200); }));
-  at(REVEAL.after + 0.2 + show.length * REVEAL.each, () => { ui.results(m, id, room, left()); m.won === (role0 === 'seek' ? 'seek' : 'hide') ? sound.good() : sound.bell(1); });
+  at(REVEAL.after + 0.2 + show.length * REVEAL.each, () => { ui.results(m, id, room, left()); const up = game.perform($('#podium'), (k, i) => (k === 'pop' ? (i < 3 ? sound.pop() : 0) : k === 'trick' ? sound.hop() : sound.tada())); $('#results').classList.toggle('staged', up); if (!up) m.won === (role0 === 'seek' ? 'seek' : 'hide') ? sound.good() : sound.bell(1); });
 }
+let showy = 0; $('#podium').addEventListener('click', () => link?.send({ t: 'emote', k: ['cheer', 'wave', 'clap'][showy++ % 3] })); // on stage these are a somersault, a spin and a wiggle
 const dress = () => DISGUISE[game.map.id][2];
 const buzz = (p) => { if (input.touch) try { navigator.vibrate?.(p); } catch { /* not every phone can */ } };
 let role0 = null; // the side you started this round on
@@ -162,7 +163,7 @@ function onEvent(m) {
     case 'whistled': whistleAt = now(); return sound.noise('whistle', 1, null, 0, game.map);
     case 'pebble': if (m.id === id) sound.noise('swing', 1, null, 0, game.map); return game.pebble(m.pts);
     case 'pebbles': game.pebbles = m.n; return;
-    case 'emote': game.actors.get(m.id)?.avatar?.gesture(m.e, 2.2); return;
+    case 'emote': if (game.show?.place) return game.show.trick(m.id, m.e); game.actors.get(m.id)?.avatar?.gesture(m.e, 2.2); return;
     case 'swing': game.actors.get(m.id)?.avatar?.gesture('reach', 0.7); return;
     case 'base': { const early = game.early; game.early = false; game.baseOpen = baseOpen = true; if (role === 'hide') tip('home', 3500); sound.bell(2); return role === 'hide' ? ui.call(early ? 'All the ducks!' : 'Home is open', early ? 'Home is open early. Run!' : 'Touch the chalk circle to be safe.', 'gold', 3200) : role === 'seek' ? ui.call(early ? 'They got all the ducks' : 'Home is open', early ? 'Home is open early.' : 'They will run for the chalk circle.', '', 3000) : null; }
     case 'nervous': return role === 'hide' ? ui.call('You could not help it', 'Everyone still hiding just whistled.', 'red') : role === 'seek' ? ui.call('Hear that?', 'Everyone still hiding just whistled.', 'gold') : null;

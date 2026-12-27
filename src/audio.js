@@ -84,6 +84,8 @@ class Sound {
   giggle() { for (let i = 0; i < 4; i++) this.tone({ f: 700 - i * 45, to: 560 - i * 45, dur: 0.1, gain: 0.1, type: 'triangle', delay: i * 0.11 }); }
   tap() { this.play('woodhit', { gain: 0.2, rate: 1.7 }); }
   bell(n = 1) { for (let i = 0; i < n; i++) this.play('bell', { gain: 0.5, rate: 1.2, delay: i * 0.45 }); }
+  /** A small brass fanfare and a cymbal for the winner. */
+  tada() { [[0, 392], [0.13, 392], [0.26, 523]].forEach(([d, f], i) => [1, 1.26, 1.5].forEach((k) => this.tone({ f: f * k, dur: i === 2 ? 0.9 : 0.12, gain: 0.055, type: 'sawtooth', attack: 0.02, delay: d, vib: i === 2 ? 5 : 0 }))); this.hiss({ from: 7000, to: 5200, q: 0.5, dur: 1.1, gain: 0.1, attack: 0.02, delay: 0.26, type: 'highpass' }); }
   good() { [523, 659, 784].forEach((f, i) => this.tone({ f, dur: 0.5, gain: 0.1, type: 'triangle', delay: i * 0.09 })); }
   listenStart() { this.hiss({ from: 260, to: 2400, dur: 1.6, gain: 0.16, attack: 0.9, q: 4 }); }
   ping(at) { this.tone({ f: 980, to: 700, dur: 0.8, gain: 0.2, at }); }

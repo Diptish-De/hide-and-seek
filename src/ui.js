@@ -14,6 +14,14 @@ export const SORRY = {
   blocked: 'Could not connect to that player. Their network or yours may block direct connections; try another Wi-Fi or mobile data.', version: 'One of you has an older version of the game open. Reload the page on both devices and try again.', dropped: 'The connection was lost.', hostleft: 'The person hosting the room left, so it closed.', self: 'You are already in this room in another tab.', crash: 'The room stopped working. Sorry about that.', kicked: 'The host removed you from the room.',
 };
 
+// What the room remembers people for. The number is how many, how long or how close.
+const AWARD = {
+  near: (v) => ['Closest shave', `A seeker came within ${v.toFixed(1)} m and never knew.`], ducks: (v) => ['Duck keeper', `Went home with ${v} rubber ducks.`], ghost: (v) => ['Best ghost', v === 1 ? 'Made a seeker jump.' : v === 2 ? 'Made seekers jump twice.' : `Made seekers jump ${v} times.`],
+  finds: (v) => ['Top seeker', `Found ${v} people.`], quick: (v) => ['Sharp eyes', v < 2 ? 'First find before anyone could blink.' : `First find after ${Math.round(v)} seconds.`], last: (v) => ['Last one standing', `Held out for ${mmss(v)}.`],
+  box: (v) => ['Best furniture', `Spent ${mmss(v)} in disguise.`], still: (v) => ['Statue', `Did not move a toe for ${mmss(v)}.`], ball: (v) => ['Footballer', `Kicked a ball ${v} times. In a game about being quiet.`],
+  jump: (v) => ['Kangaroo', `Jumped ${v} times.`], loud: (v) => ['Loudest shoes', `Heard ${v} times.`], walk: (v) => ['Fidget', `Walked ${Math.round(v)} m instead of hiding.`],
+};
+
 export class UI {
   constructor(on) {
     this.on = on; this.$ = $; this.touch = false; this.screen = 'menu'; this.pegs = '';
@@ -100,10 +108,10 @@ export class UI {
   results(m, me, room, secs = TIME.end) {
     const mine = m.rows.find((r) => r.id === me), name = (id) => m.rows.find((r) => r.id === id)?.name ?? 'someone'; const n = m.away, t = m.hiders;
     $('#rhead').textContent = !n ? 'Everyone was found' : n === t ? (t === 1 ? 'Never found' : 'Nobody was found') : n === 1 ? `${m.rows.find((r) => !r.seek && r.survived)?.name} got away` : `${n} of ${t} got away`;
-    const loud = [...m.rows].sort((a, b) => b.whistles - a.whistles)[0], ghoul = [...m.rows].sort((a, b) => (b.boos ?? 0) - (a.boos ?? 0))[0], drake = [...m.rows].sort((a, b) => (b.ducks ?? 0) - (a.ducks ?? 0))[0], last = m.rows.filter((r) => r.found != null).sort((a, b) => b.found - a.found)[0];
-    $('#rsub').textContent = [mine ? (mine.seek ? `You found ${mine.finds}.` : mine.safe ? 'You made it home.' : mine.survived ? 'You were never found.' : `You lasted ${mmss(mine.found)}.`) : '', !n && last && last.id !== me ? `${last.name} held out longest.` : '', loud?.whistles > 1 ? `${loud.name} whistled ${loud.whistles} times.` : '', drake?.ducks > 1 ? `${drake.name} collected ${drake.ducks} ducks.` : '', ghoul?.boos ? `${ghoul.name} scared ${ghoul.boos === 1 ? 'a seeker' : `seekers ${ghoul.boos} times`}.` : ''].filter(Boolean).join(' ');
+    $('#rsub').textContent = !mine ? '' : mine.seek ? (mine.finds ? `You found ${mine.finds}.` : 'You found nobody. They will never let you forget it.') : mine.safe ? 'You made it home.' : mine.survived ? 'You were never found.' : `${name(mine.by)} found you after ${mine.found < 60 ? mine.found < 1.5 ? 'one second' : `${Math.round(mine.found)} seconds` : mmss(mine.found)}.`;
     const story = (r) => (r.seek ? (r.finds ? `Seeker, found ${r.finds}` : 'Seeker, found nobody') : r.safe ? 'Made it home' : r.survived ? (r.in ? `Never found. Was ${inSpot(r.in)}` : 'Never found') : `Found by ${name(r.by)}${r.in ? `, last hid ${inSpot(r.in)}` : ''}`);
-    $('#rows').replaceChildren(...m.rows.map((r) => el('li', { class: r.id === me ? 'me' : null }, face(r.av), el('b', {}, r.name), el('span', {}, story(r)), el('small', {}, `${r.round < 0 ? '' : '+'}${r.round}`), el('strong', {}, String(r.score))))); this.rend = performance.now() + secs * 1000; this.rnext = getMap(m.next).name; this.resultHost(room, me); this.show('results');
+    const prize = new Map((m.awards ?? []).map((a) => [a.id, AWARD[a.k]?.(a.v, m.map)]));
+    $('#rows').replaceChildren(...m.rows.map((r) => el('li', { class: r.id === me ? 'me' : null }, face(r.av), el('b', {}, r.name), el('span', {}, ...(prize.get(r.id) ? [el('em', {}, prize.get(r.id)[0]), prize.get(r.id)[1]] : [story(r)])), el('small', {}, `${r.round < 0 ? '' : '+'}${r.round}`), el('strong', {}, String(r.score))))); this.rend = performance.now() + secs * 1000; this.rnext = getMap(m.next).name; this.resultHost(room, me); this.show('results'); const at = m.rows.findIndex((r) => r.id === me), ol = $('#rows'); ol.scrollTop = 0; if (at > 2) setTimeout(() => ol.children[at]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 2600);
   }
   resultHost(room, me) { const h = room.host === me && !room.open; $('#tolobby').hidden = $('#again').hidden = !h; }
   resultTick() { if (this.screen === 'results') $('#rnext').textContent = `Next: ${this.rnext}, in ${Math.max(0, Math.ceil((this.rend - performance.now()) / 1000))}`; }

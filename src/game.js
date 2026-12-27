@@ -7,6 +7,7 @@ import { World, QUALITY } from './world.js';
 import { Post, TONE } from './post.js';
 import { Avatar } from './avatar.js';
 import { cone } from './glow.js';
+import { Theatre } from './theatre.js';
 import { probeLit } from './light.js';
 import { setAnisotropy, releaseProps } from './assets.js';
 import { sound } from './audio.js';
@@ -103,7 +104,7 @@ export class Game {
     this.actors = new Map(); this.me = 0; this.on = () => {}; this.mode = 'menu'; this.marks = new Map(); this.bits = []; this.p = { x: 0, y: 0, z: 0, vy: 0 }; this.yaw = 0; this.pitch = 0; this.shake = 0; this.offset = null; this.fps = 60;
     addEventListener('resize', () => { this.stale = true; if (!this.world) this.resize(); }); canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.on('lostgl'); });
   }
-  setQuality(name) { this.qname = name; localStorage.setItem('hush.quality', name); this.q = QUALITY[name === 'auto' ? guessQuality(this.r.getContext(), this.input.touch) : name]; this.r.shadowMap.enabled = this.q.shadows > 0; this.scale = 1; this.post = new Post(this.r, this.q); if (this.world) { const id = this.world.map.id; this.world.dispose(); this.world = null; return this.loadMap(id).then(() => this.actors.forEach((a) => { this.scene.add(a.root); })); } }
+  setQuality(name) { this.curtain(); this.qname = name; localStorage.setItem('hush.quality', name); this.q = QUALITY[name === 'auto' ? guessQuality(this.r.getContext(), this.input.touch) : name]; this.r.shadowMap.enabled = this.q.shadows > 0; this.scale = 1; this.post = new Post(this.r, this.q); if (this.world) { const id = this.world.map.id; this.world.dispose(); this.world = null; return this.loadMap(id).then(() => this.actors.forEach((a) => { this.scene.add(a.root); })); } }
 
   async loadMap(id, progress = () => {}) {
     if (this.world?.map.id === id) { progress(1); return; }
@@ -115,8 +116,13 @@ export class Game {
     if (this.wantBalls) this.balls(this.wantBalls); this.r.compile(this.scene, this.cam); progress(1);
   }
   resize() {
-    const w = innerWidth, h = innerHeight; this.r.setPixelRatio(Math.min(devicePixelRatio, this.q.dpr) * this.scale); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.portrait = h > w; this.cam.updateProjectionMatrix(); if (this.scene) this.post.set(this.scene, this.cam);
+    const w = innerWidth, h = innerHeight; this.r.setPixelRatio(Math.min(devicePixelRatio, this.q.dpr) * this.scale); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.portrait = h > w; this.cam.updateProjectionMatrix(); if (this.scene) this.post.set(...(this.show?.place ? [this.show.scene, this.show.cam] : [this.scene, this.cam]));
   }
+
+  /** The stage at the end of a round: made ready while the camera is still visiting hiding places. */
+  async rehearse(rows, me) { this.curtain(); const s = (this.show = new Theatre(this)); try { await s.cast(rows, me); s.ready = true; } catch (e) { console.warn('stage', e); if (this.show === s) this.curtain(); } }
+  perform(place, on) { const s = this.show; if (!s?.ready) return false; s.on = on; s.open(place); this.post.set(s.scene, s.cam); return true; }
+  curtain() { const s = this.show; if (!s) return; this.show = null; s.close(); if (s.place && this.scene) this.post.set(this.scene, this.cam); }
 
   // ---- small things in the scene ----
   blob() { this.blobTex ??= (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, 'rgba(0,0,0,.62)'); g.addColorStop(0.55, 'rgba(0,0,0,.28)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })(); const m = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), new THREE.MeshBasicMaterial({ map: this.blobTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); m.rotation.x = -Math.PI / 2; m.position.y = 0.012; m.renderOrder = 1; return m; }
@@ -174,8 +180,8 @@ export class Game {
     const s = new Sheet(SHEETS[m.id % SHEETS.length]), c = this.cam, a = this.yaw, d = Math.max(0.9, Math.min(1.45, this.level.ray(this.p.x, this.p.y + 1.2, this.p.z, Math.sin(a), 0, Math.cos(a), 1.8) - 0.3)); this.scene.add(s.root); s.boo(); let last = 0; this.stun = this.time + GHOST.stun; this.shake = 1.3;
     this.bits.push({ s: s.root, t: 0, life: 1.25, done: () => s.remove(), fn: (t) => { const k = t / 1.25, e = Math.min(1, t * 7); s.root.position.set(this.p.x + Math.sin(this.yaw) * d, c.position.y - 0.62 - e * 0.5 + this.pitch * d + k * k * 0.9, this.p.z + Math.cos(this.yaw) * d); s.root.rotation.y = this.yaw + Math.PI; s.root.scale.setScalar(0.35 + e * 0.75); s.update(t - last); last = t; } });
   }
-  clear() { this.haunt = this.wantBalls = null; for (const t of this.toys?.values() ?? []) t.view.remove(); this.toys = new Map(); for (const a of this.actors.values()) a.dispose(); this.actors.clear(); this.star = this.shot = null; this.role = null; this.spot = null; }
-  setPhase(ph) { if (ph === this.phase) return; this.phase = ph; this.reveal(null); for (const a of this.actors.values()) a.glad = false; this.baseOpen = false; this.offset = null; if (ph === PHASE.LOAD || ph === PHASE.HIDE) { for (const m of this.marks.values()) m.life = 0; this.watching = null; this.ducks([]); this.carry = 0; } if (ph !== PHASE.SEEK) this.haunt = null; this.peekEnd = 0; }
+  clear() { this.curtain(); this.haunt = this.wantBalls = null; for (const t of this.toys?.values() ?? []) t.view.remove(); this.toys = new Map(); for (const a of this.actors.values()) a.dispose(); this.actors.clear(); this.star = this.shot = null; this.role = null; this.spot = null; }
+  setPhase(ph) { if (ph === this.phase) return; if (ph !== PHASE.END) this.curtain(); this.phase = ph; this.reveal(null); for (const a of this.actors.values()) a.glad = false; this.baseOpen = false; this.offset = null; if (ph === PHASE.LOAD || ph === PHASE.HIDE) { for (const m of this.marks.values()) m.life = 0; this.watching = null; this.ducks([]); this.carry = 0; } if (ph !== PHASE.SEEK) this.haunt = null; this.peekEnd = 0; }
   you(m) { Object.assign(this.p, { x: m.x, y: m.y, z: m.z, vy: 0 }); this.yaw = m.yaw; this.pitch = 0; this.vx = this.vz = 0; this.spot = m.spot ?? null; this.sm = null; if (m.pebbles != null) this.pebbles = m.pebbles; }
   fix(m) { const d = Math.hypot(this.p.x - m.x, this.p.z - m.z); if (d > 0.05) Object.assign(this.p, { x: m.x, y: m.y, z: m.z }); }
   intoSpot(m) { const was = this.spot; this.spot = m.id; if (m.id != null) { const s = this.level.spots[m.id]; this.yaw = s.yaw; this.pitch = 0; this.crouched = this.boxed = false; const g = this.world.spotFx.get(m.id); if (g) g.visible = false; sound.play('cloth', { gain: 0.4 }); } else { const g = this.world.spotFx.get(m.was ?? was); if (g) g.visible = true; if (m.x != null) this.you({ ...m, spot: null }); } this.vx = this.vz = 0; }
@@ -215,7 +221,7 @@ export class Game {
   // ---- every frame ----
   frame(dt) {
     if (!this.world) return; if (this.stale) { this.stale = false; this.resize(); } // resizing clears the picture, so only do it right before drawing
-    this.r.info.reset(); dt = Math.min(dt, 0.1); this.time = (this.time ?? 0) + dt; const T = performance.now() / 1000 + (this.offset ?? 0) - DELAY;
+    this.r.info.reset(); dt = Math.min(dt, 0.1); this.time = (this.time ?? 0) + dt; if (this.show?.place) { this.show.update(dt); this.post.render(this.time); return this.pace(dt); } const T = performance.now() / 1000 + (this.offset ?? 0) - DELAY;
     const playing = this.mode === 'play'; if (playing) this.control(dt);
     for (const [id, a] of this.actors) if (id !== this.me || this.star === a) a.update(dt, T);
     if (playing) { this.self(dt); this.view(dt); } else this.stage?.(dt);

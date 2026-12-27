@@ -43,6 +43,7 @@ Hiders get 28 seconds. Then the seeker opens their eyes.
 - **Peeking.** A counting seeker can cheat and peek through their fingers, twice. It costs points and everybody hears about it, so stand very still.
 - **Breath.** When a seeker listens or comes close, hold your breath. Run out and you gasp.
 - **Home** opens partway through the round. Touch the chalk circle to be safe for good.
+- **Curtain call.** Every round ends on a stage, with the top three on their boxes and awards for what really happened: the quickest find, the closest call, the noisiest feet. Press Show off and everyone sees your trick.
 - **Classic**: once you are found, you watch. **Spreading**: once you are found, you seek.
 
 | | Computer | Phone |

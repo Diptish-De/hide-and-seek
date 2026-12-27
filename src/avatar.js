@@ -148,7 +148,7 @@ export class Avatar {
   /** A pop, for being found or cheering. */
   pop() { this.jelly = 1; }
 
-  dispose() { this.face.dispose(); this.mixer.stopAllAction(); this.materials.forEach((m) => m.dispose()); this.object.removeFromParent(); }
+  dispose() { this.face.dispose(); this.mixer.stopAllAction(); this.object.traverse((o) => { if (o.isSkinnedMesh) o.skeleton.dispose(); }); this.materials.forEach((m) => m.dispose()); this.object.removeFromParent(); }
 }
 /** How loosely each point hangs: ears and hats above the skull, tails behind the hips, hems, long hair. */
 function loosen(o, head, look) {
